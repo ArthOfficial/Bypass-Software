@@ -1,0 +1,159 @@
+using System;
+using System.Drawing;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+
+namespace Niilit
+{
+    internal sealed partial class AlertPopup : Form
+    {
+        private static readonly IntPtr TopmostWindow = new IntPtr(-1);
+        private const int NoActivation = 0x08000000;
+        private const int ToolWindow = 0x00000080;
+        private const int TaskbarWindow = 0x00040000;
+        private const int TransparentInput = 0x00000020;
+        private const int ShowNormalWithoutFocus = 4;
+        private const int CloakedAttribute = 14;
+        private const uint KeepSize = 0x0001;
+        private const uint KeepFocus = 0x0010;
+        private const uint ShowWindow = 0x0040;
+
+        private readonly Timer hideTimer = new Timer { Interval = 6500 };
+        private readonly Label message;
+        private readonly bool interactive;
+
+        public AlertPopup() : this(false) { }
+
+        private AlertPopup(bool interactive)
+        {
+            this.interactive = interactive;
+            Text = interactive ? "Niilit chat notification" : "Niilit alert";
+            AutoScaleDimensions = new SizeF(96, 96);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            FormBorderStyle = FormBorderStyle.None;
+            StartPosition = FormStartPosition.Manual;
+            // WinForms focuses topmost forms on Show. PlaceAboveApps raises passive alerts without activation.
+            TopMost = interactive;
+            BackColor = Theme.Card;
+            ClientSize = new Size(410, 96);
+            Theme.StyleCard(this);
+            if (!interactive) Opacity = .98; // Layered Windows can pass pointer input through the passive popup.
+
+            Theme.Place(this, new AppMark(), 16, 20, 40, 40);
+            Theme.Place(this, Theme.Label("Niilit notification", Theme.Heading, Theme.Accent), 68, 12, 322, 25);
+            if (!interactive)
+            {
+                message = Theme.Label("", Theme.Body, Theme.Text);
+                message.UseMnemonic = false;
+                Theme.Place(this, message, 68, 40, 322, 34);
+            }
+            hideTimer.Tick += (sender, args) => Dismiss();
+        }
+
+        protected override bool ShowWithoutActivation { get { return !interactive; } }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams settings = base.CreateParams;
+                // Use the tool-window style to keep this popup out of the taskbar without a hidden owner.
+                settings.ExStyle &= ~TaskbarWindow;
+                settings.ExStyle |= ToolWindow;
+                if (!interactive) settings.ExStyle |= NoActivation | TransparentInput;
+                return settings;
+            }
+        }
+
+        public bool Present(string text, Rectangle chatBounds)
+        {
+            message.Text = text;
+            Rectangle area = ForegroundWorkArea();
+            OpenOnScreen(area);
+            Size textSize = TextRenderer.MeasureText(text, message.Font, new Size(message.Width, int.MaxValue),
+                TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix);
+            message.Height = Math.Max(34, textSize.Height + 6);
+            ClientSize = new Size(ClientSize.Width, message.Bottom + 20);
+            bool opened = PlaceAboveApps(area, chatBounds);
+            if (opened)
+            {
+                Update();
+                hideTimer.Stop();
+                hideTimer.Start();
+            }
+            else Dismiss();
+            return opened;
+        }
+
+        private void OpenOnScreen(Rectangle area)
+        {
+            Location = PopupLocation(area);
+            Show();
+            if (IsIconic(Handle)) ShowWindowWithoutActivation(Handle, ShowNormalWithoutFocus);
+        }
+
+        private static Rectangle ForegroundWorkArea()
+        {
+            IntPtr foreground = GetForegroundWindow();
+            return (foreground == IntPtr.Zero ? Screen.FromPoint(Cursor.Position) : Screen.FromHandle(foreground)).WorkingArea;
+        }
+
+        private bool PlaceAboveApps(Rectangle area, Rectangle occupied)
+        {
+            Point position = PopupLocation(area);
+            if (!occupied.IsEmpty && occupied.IntersectsWith(new Rectangle(position, Size)))
+            {
+                int margin = Math.Max(12, Width / 21);
+                int below = occupied.Bottom + margin;
+                position = below + Height <= area.Bottom ? new Point(position.X, below) : new Point(area.Left + margin, position.Y);
+            }
+            uint flags = KeepSize | ShowWindow;
+            if (!interactive) flags |= KeepFocus;
+            return SetWindowPos(Handle, TopmostWindow, position.X, position.Y, 0, 0, flags)
+                && IsWindowVisible(Handle) && !IsIconic(Handle) && !IsCloaked(Handle);
+        }
+
+        private static bool IsCloaked(IntPtr window)
+        {
+            uint cloaked;
+            return DwmGetWindowAttribute(window, CloakedAttribute, out cloaked, sizeof(uint)) == 0 && cloaked != 0;
+        }
+
+        private Point PopupLocation(Rectangle area)
+        {
+            int margin = Math.Max(12, Width / 21);
+            return new Point(Math.Max(area.Left, area.Right - Width - margin), area.Top + margin);
+        }
+
+        public void Dismiss()
+        {
+            hideTimer.Stop();
+            Hide();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) hideTimer.Dispose();
+            base.Dispose(disposing);
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool IsWindowVisible(IntPtr window);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern bool IsIconic(IntPtr window);
+
+        [DllImport("user32.dll", EntryPoint = "ShowWindow")]
+        private static extern bool ShowWindowWithoutActivation(IntPtr window, int command);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y,
+            int width, int height, uint flags);
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out uint value, int size);
+    }
+}

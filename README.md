@@ -1,2 +1,11 @@
-# bypass
-Niilit desktop app for screen sharing, recording, and notification testing
+# Niilit
+
+Niilit is a Windows desktop app for screen sharing, recording with playback, and notification testing. It also has a ChatGPT notification with a message composer, screenshot attachments, image previews, and saved system instructions.
+
+## Build and run
+
+On Windows with .NET Framework 4.8, run `.\build.ps1` in PowerShell to build `niilit.exe`. Launch the executable from the project folder.
+
+The current version is **1.19.0**. Open **Chat alert** from Niilit or use **Ctrl+Shift+O** when the shortcut is enabled. Select a display and click **Capture** or paste an image with **Ctrl+V**. Click its thumbnail to preview it. Use the gear beside **Send** to edit system instructions.
+
+GitHub pull requests record changes to the app. Recordings, logs, and local builds are stored on the machine that creates them.

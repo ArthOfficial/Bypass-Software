@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Niilit Screen Share</title>
+  <style>
+    :root { color-scheme: dark; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; background: #191919; color: #f2f2f2; --muted: #b7b7b7; --field: #303030; --border: #444; --stage: #131313; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
+    header { min-height: 70px; padding: 12px clamp(12px, 4vw, 44px); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; border-bottom: 1px solid var(--border); }
+    h1 { font-size: 20px; margin: 0; letter-spacing: -.03em; }
+    #status { margin-left: auto; padding: 6px 11px; border-radius: 20px; font-size: 13px; color: var(--muted); background: var(--field); white-space: nowrap; }
+    #status[data-live="true"] { color: #9ce4c3; background: #203d30; }
+    button, .actions a { font: inherit; color: inherit; background: var(--field); border: 1px solid var(--border); border-radius: 12px; padding: 7px 14px; cursor: pointer; text-decoration: none; }
+    button:not(:disabled):hover, .actions a:hover { border-color: #797979; }
+    button:disabled { opacity: .5; cursor: default; }
+    button:focus-visible, .actions a:focus-visible { outline: 2px solid #f2f2f2; outline-offset: 4px; }
+    main { display: grid; flex: 1; place-items: center; position: relative; min-height: 180px; background: var(--stage); }
+    #stage:fullscreen { background: var(--stage); }
+    canvas { display: none; width: 100%; height: 100%; object-fit: contain; position: absolute; inset: 0; }
+    main[data-live="true"] canvas { display: block; }
+    main[data-live="true"] #message { display: none; }
+    #message { text-align: center; color: var(--muted); padding: 18px; }
+    dialog { width: min(92vw, 780px); max-height: 90vh; padding: clamp(12px, 3vw, 22px); background: #242424; color: #f2f2f2; border: 1px solid var(--border); border-radius: 16px; }
+    dialog::backdrop { background: #000c; }
+    dialog h2 { margin: 0 0 12px; font-size: 19px; }
+    dialog img { display: block; width: 100%; max-height: 61vh; object-fit: contain; background: var(--stage); border-radius: 10px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .actions a[download] { background: #f2f2f2; color: #191919; border-color: #f2f2f2; font-weight: 600; }
+    @media (max-width: 440px) { header { gap: 8px; } h1 { font-size: 16px; } button { font-size: 13px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Niilit Screen Share</h1>
+    <div id="status" role="status">Connecting</div>
+    <button id="show-screenshot" type="button" hidden>Latest screenshot</button>
+    <button id="fullscreen" type="button" disabled>Full screen</button>
+  </header>
+  <main id="stage">
+    <canvas id="screen" aria-label="Shared screen"></canvas>
+    <p id="message">Waiting for the shared screen…</p>
+    <dialog id="screenshot" aria-labelledby="screenshot-heading">
+      <h2 id="screenshot-heading">Screenshot</h2>
+      <img id="screenshot-image" alt="Screenshot from Niilit">
+      <div class="actions">
+        <a id="save-screenshot" download>Save screenshot</a>
+        <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a>
+        <button id="close-screenshot" type="button">Back to live</button>
+      </div>
+    </dialog>
+  </main>
+  <script>
+    const view = document.getElementById('stage');
+    const canvas = document.getElementById('screen');
+    const context = canvas.getContext('2d', { alpha: false });
+    const status = document.getElementById('status');
+    const message = document.getElementById('message');
+    const fullscreen = document.getElementById('fullscreen');
+    const screenshotDialog = document.getElementById('screenshot');
+    const screenshotImage = document.getElementById('screenshot-image');
+    const showScreenshot = document.getElementById('show-screenshot');
+    const saveScreenshot = document.getElementById('save-screenshot');
+    let live = false;
+    let viewerFinished = false;
+    let screenshotVersion = '';
+    let screenshotUrl = '';
+
+    function setState(label, detail, isLive) {
+      live = isLive;
+      status.textContent = label;
+      status.dataset.live = isLive;
+      message.textContent = detail;
+      view.dataset.live = isLive;
+      fullscreen.disabled = !isLive || !document.fullscreenEnabled;
+      if (!isLive) canvas.width = 1;
+    }
+
+    fullscreen.addEventListener('click', () => {
+      if (view.requestFullscreen) view.requestFullscreen().catch(() => {});
+    });
+
+    showScreenshot.addEventListener('click', () => screenshotDialog.showModal());
+    document.getElementById('close-screenshot').addEventListener('click', () => screenshotDialog.close());
+
+    async function checkForScreenshot() {
+      if (viewerFinished) return;
+      try {
+        if (!live) return;
+        const info = await fetch('./screenshot-status', { cache: 'no-store', credentials: 'omit' });
+        if (!info.ok) return;
+        const version = await info.text();
+        if (!/^\d+$/.test(version) || version === screenshotVersion) return;
+
+        const picture = await fetch('./screenshot/' + version + '.jpg', { cache: 'no-store', credentials: 'omit' });
+        if (!picture.ok) return;
+        const blob = await picture.blob();
+        if (screenshotUrl) URL.revokeObjectURL(screenshotUrl);
+        screenshotVersion = version;
+        screenshotUrl = URL.createObjectURL(blob);
+        screenshotImage.src = screenshotUrl;
+        saveScreenshot.href = screenshotUrl;
+        saveScreenshot.download = 'niilit-screenshot-' + version + '.jpg';
+        showScreenshot.hidden = false;
+        if (!screenshotDialog.open) screenshotDialog.showModal();
+      } catch {
+        // Temporary connection failures are retried on the next check.
+      } finally {
+        if (!viewerFinished) setTimeout(checkForScreenshot, 1000);
+      }
+    }
+
+    async function render(jpeg) {
+      const frame = await createImageBitmap(new Blob([jpeg], { type: 'image/jpeg' }));
+      try {
+        if (canvas.width !== frame.width || canvas.height !== frame.height) {
+          canvas.width = frame.width;
+          canvas.height = frame.height;
+        }
+        context.drawImage(frame, 0, 0);
+        if (!live) setState('Live', '', true);
+      } finally {
+        frame.close();
+      }
+    }
+
+    async function watch() {
+      const response = await fetch('./stream', { cache: 'no-store', credentials: 'omit' });
+      if (response.status === 404) return 'ended';
+      if (response.status === 503) return 'full';
+      if (!response.ok || !response.body) throw new Error('Could not connect to the share.');
+
+      const reader = response.body.getReader();
+      const length = new Uint8Array(4);
+      let packet = length;
+      let used = 0;
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) throw new Error('Connection closed.');
+          let offset = 0;
+          while (offset < value.length) {
+            const count = Math.min(value.length - offset, packet.length - used);
+            packet.set(value.subarray(offset, offset + count), used);
+            offset += count;
+            used += count;
+            if (used < packet.length) continue;
+
+            if (packet === length) {
+              const size = new DataView(length.buffer).getUint32(0);
+              if (size === 0) return 'ended';
+              if (size > 4 * 1024 * 1024) throw new Error('Invalid frame size.');
+              packet = new Uint8Array(size);
+            } else {
+              await render(packet);
+              packet = length;
+            }
+            used = 0;
+          }
+        }
+      } finally {
+        await reader.cancel().catch(() => {});
+      }
+    }
+
+    async function connect() {
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        try {
+          const result = await watch();
+          viewerFinished = true;
+          if (result === 'full') setState('Share full', 'The presenter has reached the viewer limit. Reload to try again.', false);
+          else setState('Share ended', 'The presenter stopped sharing their screen.', false);
+          return;
+        } catch {
+          if (live) attempt = 0;
+          setState('Reconnecting', 'Waiting for the presenter’s connection…', false);
+        }
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      }
+      viewerFinished = true;
+      setState('Disconnected', 'The share is unavailable. Ask the presenter for their current link.', false);
+    }
+
+    connect();
+    checkForScreenshot();
+  </script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+/.niilit-build/
+/logs/
+/recordings/
+/niilit-popup.png
+*.exe
+*.exe.config
+*.pdb
+.env
+.env.*

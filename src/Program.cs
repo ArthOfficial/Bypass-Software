@@ -13,8 +13,8 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyTitle("Niilit")]
 [assembly: System.Reflection.AssemblyDescription("Screen sharing and notification testing")]
 [assembly: System.Reflection.AssemblyProduct("Niilit")]
-[assembly: System.Reflection.AssemblyVersion("1.22.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.22.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.22.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.22.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace Niilit
@@ -42,7 +42,7 @@ namespace Niilit
         private const uint CtrlShift = 0x0002 | 0x0004;
         private const uint NoKeyRepeat = 0x4000;
         private const long PreviousKeyState = 1L << 30;
-        private const int ShortcutCooldownMilliseconds = 350;
+        private const int ShortcutCooldownMilliseconds = 200;
         private static readonly string NotificationShortcut = "Ctrl+Shift+" + NotificationKey;
         private readonly ComboBox source = new ComboBox();
         private readonly CheckBox network = new CheckBox();

@@ -13,8 +13,8 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyTitle("Niilit")]
 [assembly: System.Reflection.AssemblyDescription("Screen sharing and notification testing")]
 [assembly: System.Reflection.AssemblyProduct("Niilit")]
-[assembly: System.Reflection.AssemblyVersion("1.21.2.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.21.2.0")]
+[assembly: System.Reflection.AssemblyVersion("1.22.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.22.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace Niilit
@@ -32,6 +32,8 @@ namespace Niilit
 
     internal sealed class MainWindow : Form
     {
+        private enum ChatHotkeyChoice { Default, F9, Off }
+
         private const string ShareHelp = "Send the link to a viewer on the same network.";
         private const int HotkeyMessage = 0x0312;
         private const int NotificationHotkey = 1;
@@ -62,7 +64,7 @@ namespace Niilit
         private readonly Button openLog = Theme.Button("Log");
         private readonly CheckBox popupMode = new CheckBox();
         private readonly CheckBox hotkeyMode = new CheckBox();
-        private readonly CheckBox chatHotkeyMode = new CheckBox();
+        private readonly ChatPicker chatHotkeyPicker = new ChatPicker("Chat alert shortcut");
         private readonly CheckBox keepInTray = new CheckBox();
         private readonly NotifyIcon tray = new NotifyIcon { Text = "Niilit", Icon = SystemIcons.Application };
         private readonly ContextMenuStrip trayMenu = new ContextMenuStrip();
@@ -84,6 +86,7 @@ namespace Niilit
         private IntPtr hotkeyWindow;
         private IntPtr chatHotkeyWindow;
         private string chatShortcut;
+        private uint chatHotkeyData;
         private long lastShortcutTime = -ShortcutCooldownMilliseconds;
         private bool disposing;
         private bool exitFromTray;
@@ -146,7 +149,7 @@ namespace Niilit
             };
             popupMode.CheckedChanged += (sender, args) => ChangeNotificationMode();
             hotkeyMode.CheckedChanged += (sender, args) => ChangeHotkey();
-            chatHotkeyMode.CheckedChanged += (sender, args) => ChangeChatHotkey();
+            chatHotkeyPicker.SelectedIndexChanged += (sender, args) => ChangeChatHotkey();
             network.CheckedChanged += (sender, args) => RestoreShareHelp();
             source.SelectedIndexChanged += (sender, args) => RefreshChatCapture();
             displayTimer.Tick += (sender, args) => UpdatePreview();
@@ -337,12 +340,10 @@ namespace Niilit
             hotkeyMode.ForeColor = Theme.Text;
             hotkeyMode.AccessibleDescription = "Send an alert while Niilit is open, even when another app is focused.";
             Theme.Place(card, hotkeyMode, 16, 67, 147, 23);
-            chatHotkeyMode.Text = "Chat Ctrl+Shift+O";
-            chatHotkeyMode.Checked = true;
-            chatHotkeyMode.ForeColor = Theme.Text;
-            chatHotkeyMode.AccessibleName = "Enable Chat alert shortcut";
-            chatHotkeyMode.AccessibleDescription = "Show or hide Chat alert, even when another app has focus.";
-            Theme.Place(card, chatHotkeyMode, 171, 67, 151, 23);
+            chatHotkeyPicker.AddRange(new[] { "Chat Ctrl+Shift+O", "Chat F9", "Chat shortcut off" });
+            chatHotkeyPicker.SelectedIndex = (int)ChatHotkeyChoice.Default;
+            chatHotkeyPicker.AccessibleDescription = "Choose the key that shows or hides the Chat alert while Niilit runs.";
+            Theme.Place(card, chatHotkeyPicker, 171, 66, 151, 26);
             Theme.Place(card, Theme.Label("Alert message (optional)", Theme.SmallBold, Theme.Muted), 16, 94, 306, 19);
             alertMessage.AccessibleName = "Alert message";
             alertMessage.MaxLength = 180;
@@ -685,31 +686,34 @@ namespace Niilit
 
         private void ChangeChatHotkey()
         {
-            if (!chatHotkeyMode.Checked)
+            if (!IsHandleCreated || chatHotkeyPicker.SelectedItem == null) return;
+            UnregisterChatHotkey();
+            var choice = (ChatHotkeyChoice)chatHotkeyPicker.SelectedIndex;
+            if (choice == ChatHotkeyChoice.Off)
             {
-                UnregisterChatHotkey();
-                chatHotkeyMode.Text = "Chat shortcut";
                 log.Write("Chat alert shortcut disabled.");
                 return;
             }
 
-            if (!IsHandleCreated || chatHotkeyWindow != IntPtr.Zero) return;
+            bool singleKey = choice == ChatHotkeyChoice.F9;
+            uint modifiers = singleKey ? 0 : CtrlShift;
             IntPtr window = Handle;
-            foreach (Keys key in new[] { Keys.O, Keys.I })
+            foreach (Keys key in singleKey ? new[] { Keys.F9 } : new[] { Keys.O, Keys.I })
             {
-                string shortcut = "Ctrl+Shift+" + key;
-                if (RegisterHotKey(window, ChatAlertHotkey, CtrlShift | NoKeyRepeat, (uint)key))
+                string shortcut = singleKey ? "F9" : "Ctrl+Shift+" + key;
+                if (RegisterHotKey(window, ChatAlertHotkey, modifiers | NoKeyRepeat, (uint)key))
                 {
                     chatHotkeyWindow = window;
                     chatShortcut = shortcut;
-                    chatHotkeyMode.Text = "Chat " + shortcut;
+                    chatHotkeyData = ((uint)key << 16) | modifiers;
+                    chatHotkeyPicker.Text = "Chat " + shortcut;
                     log.Write(chatShortcut + " registered for Chat alert.");
                     return;
                 }
                 int error = Marshal.GetLastWin32Error();
                 log.Write("Could not register " + shortcut + " for Chat alert (Windows error " + error + ").");
             }
-            chatHotkeyMode.Text = "Chat shortcut busy";
+            chatHotkeyPicker.Text = singleKey ? "F9 unavailable" : "Shortcut busy";
         }
 
         private void UnregisterChatHotkey()
@@ -717,6 +721,7 @@ namespace Niilit
             if (chatHotkeyWindow == IntPtr.Zero) return;
             UnregisterHotKey(chatHotkeyWindow, ChatAlertHotkey);
             chatHotkeyWindow = IntPtr.Zero;
+            chatHotkeyData = 0;
             chatShortcut = null;
         }
 
@@ -758,7 +763,7 @@ namespace Niilit
         {
             base.OnHandleCreated(args);
             if (hotkeyMode != null && hotkeyMode.Checked) ChangeHotkey();
-            if (chatHotkeyMode != null && chatHotkeyMode.Checked) ChangeChatHotkey();
+            if (chatHotkeyPicker != null) ChangeChatHotkey();
         }
 
         protected override void OnHandleDestroyed(EventArgs args)
@@ -829,8 +834,9 @@ namespace Niilit
                 if (AcceptShortcutPress()) ToggleAlert(NotificationShortcut);
                 return;
             }
+            // Match the key and modifier bits so a queued event for an old binding is ignored.
             if (!disposing && message.Msg == HotkeyMessage && message.WParam == new IntPtr(ChatAlertHotkey) &&
-                chatHotkeyWindow != IntPtr.Zero)
+                chatHotkeyWindow != IntPtr.Zero && (message.LParam.ToInt64() & 0xffff000fL) == chatHotkeyData)
             {
                 if (AcceptShortcutPress()) ToggleChatAlertShortcut();
                 return;

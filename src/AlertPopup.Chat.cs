@@ -39,9 +39,15 @@ namespace Niilit
             capture.AccessibleDescription = "Attach a screenshot of the selected display or all displays.";
             Theme.Place(this, capture, 310, 72, 84, 30);
             chatLog = CreateChatField("Notification conversation", true);
-            Theme.Place(this, chatLog, 16, 113, 378, 143);
+            Theme.Place(this, chatLog, 16, 113, 378, 122);
             prompt = new AttachmentTextBox(PasteAttachment);
             StyleChatField(prompt, "Message in notification", false);
+            var promptLabel = Theme.Label("Message · Click to type", Theme.Small, Theme.Muted);
+            promptLabel.Cursor = Cursors.IBeam;
+            promptLabel.Click += (sender, args) => prompt.Focus();
+            prompt.GotFocus += (sender, args) => promptLabel.Text = "Message";
+            prompt.LostFocus += (sender, args) => promptLabel.Text = "Message · Click to type";
+            Theme.Place(this, promptLabel, 16, 239, 378, 21);
             Theme.Place(this, prompt, 16, 266, 378, 45);
             var accounts = Theme.Button("Accounts");
             Theme.Place(this, accounts, 16, 319, 84, 30);
@@ -64,7 +70,7 @@ namespace Niilit
                 if (responding) stop();
                 else if (send.Enabled) submit(prompt.Text, attachment);
             };
-            send.Click += (sender, args) => dispatch();
+            send.Click += (sender, args) => { prompt.Focus(); dispatch(); };
             prompt.TextChanged += (sender, args) => UpdateChatButtons();
             prompt.KeyDown += (sender, args) =>
             {
@@ -217,7 +223,11 @@ namespace Niilit
             visibleAttachment = image;
             previewAttachment = null;
             if (image == null) return;
-            previewAttachment = ChatThumbnail.Create(image, preview, attachmentTile.Width, attachmentTile.Height);
+            previewAttachment = ChatThumbnail.Create(image, photo =>
+            {
+                preview(photo);
+                if (Form.ActiveForm == this) prompt.Focus();
+            }, attachmentTile.Width, attachmentTile.Height);
             previewAttachment.Dock = DockStyle.Fill;
             attachmentTile.Controls.Add(previewAttachment);
         }

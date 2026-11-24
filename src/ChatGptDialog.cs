@@ -193,10 +193,10 @@ namespace Niilit
             get { return chatAlert != null && chatAlert.Visible ? chatAlert.Bounds : Rectangle.Empty; }
         }
 
-        public bool DismissChatAlert()
+        public bool DismissFocusedChatAlert()
         {
-            if (chatAlert == null || !chatAlert.Visible) return false;
-            if (chatAlert.Enabled) chatAlert.Dismiss();
+            if (chatAlert == null || !chatAlert.ContainsFocus) return false;
+            chatAlert.Dismiss();
             return true;
         }
 
@@ -222,6 +222,7 @@ namespace Niilit
                 };
                 SyncAlertHistory();
             }
+            if (chatAlert.Visible && !chatAlert.CanFocus) return;
             chatAlert.SetDisplays(DisplayChoice.Available(), captureArea);
             InitializeChat();
             RefreshChatAlert();

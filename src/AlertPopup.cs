@@ -15,6 +15,7 @@ namespace Niilit
         private const int ShowNormalWithoutFocus = 4;
         private const int CloakedAttribute = 14;
         private const uint KeepSize = 0x0001;
+        private const uint KeepPosition = 0x0002;
         private const uint KeepFocus = 0x0010;
         private const uint ShowWindow = 0x0040;
 
@@ -111,6 +112,18 @@ namespace Niilit
             if (!interactive) flags |= KeepFocus;
             return SetWindowPos(Handle, TopmostWindow, position.X, position.Y, 0, 0, flags)
                 && IsWindowVisible(Handle) && !IsIconic(Handle) && !IsCloaked(Handle);
+        }
+
+        protected override void OnDeactivate(EventArgs args)
+        {
+            base.OnDeactivate(args);
+            if (!interactive || !Visible || !IsHandleCreated || Disposing) return;
+            // Let Windows finish activating the other window before restoring our stacking position.
+            BeginInvoke(new MethodInvoker(() =>
+            {
+                if (CanFocus && Opacity > 0)
+                    SetWindowPos(Handle, TopmostWindow, 0, 0, 0, 0, KeepSize | KeepPosition | KeepFocus);
+            }));
         }
 
         private static bool IsCloaked(IntPtr window)

@@ -13,8 +13,8 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyTitle("Niilit")]
 [assembly: System.Reflection.AssemblyDescription("Screen sharing and notification testing")]
 [assembly: System.Reflection.AssemblyProduct("Niilit")]
-[assembly: System.Reflection.AssemblyVersion("1.19.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.19.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.20.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.20.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace Niilit
@@ -341,7 +341,7 @@ namespace Niilit
             chatHotkeyMode.Checked = true;
             chatHotkeyMode.ForeColor = Theme.Text;
             chatHotkeyMode.AccessibleName = "Enable Chat alert shortcut";
-            chatHotkeyMode.AccessibleDescription = "Open or hide Chat alert with the registered shortcut while Niilit is running.";
+            chatHotkeyMode.AccessibleDescription = "Open or focus Chat alert. Press again while typing in the alert to hide it.";
             Theme.Place(card, chatHotkeyMode, 171, 67, 151, 23);
             Theme.Place(card, Theme.Label("Alert message (optional)", Theme.SmallBold, Theme.Muted), 16, 94, 306, 19);
             alertMessage.AccessibleName = "Alert message";
@@ -722,14 +722,14 @@ namespace Niilit
 
         private void ToggleChatAlertShortcut()
         {
-            if (chat != null && chat.DismissChatAlert())
+            if (chat != null && chat.DismissFocusedChatAlert())
             {
                 log.Write("Chat alert hidden (" + chatShortcut + ").");
                 return;
             }
             OpenChatGpt(true);
             bool opened = chat != null && !chat.ChatAlertBounds.IsEmpty;
-            log.Write((opened ? "Chat alert shown" : "Chat alert was not visible") + " (" + chatShortcut + ").");
+            log.Write((opened ? "Chat alert shown or focused" : "Chat alert was not visible") + " (" + chatShortcut + ").");
         }
 
         private void SendShortcutAlert(bool global)

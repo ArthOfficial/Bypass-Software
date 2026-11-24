@@ -13,8 +13,8 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyTitle("Niilit")]
 [assembly: System.Reflection.AssemblyDescription("Screen sharing and notification testing")]
 [assembly: System.Reflection.AssemblyProduct("Niilit")]
-[assembly: System.Reflection.AssemblyVersion("1.21.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.21.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.21.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.21.2.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace Niilit
@@ -40,6 +40,7 @@ namespace Niilit
         private const uint CtrlShift = 0x0002 | 0x0004;
         private const uint NoKeyRepeat = 0x4000;
         private const long PreviousKeyState = 1L << 30;
+        private const int ShortcutCooldownMilliseconds = 350;
         private static readonly string NotificationShortcut = "Ctrl+Shift+" + NotificationKey;
         private readonly ComboBox source = new ComboBox();
         private readonly CheckBox network = new CheckBox();
@@ -83,8 +84,7 @@ namespace Niilit
         private IntPtr hotkeyWindow;
         private IntPtr chatHotkeyWindow;
         private string chatShortcut;
-        private long lastHotkeyTime = -1000;
-        private bool lastHotkeyWasGlobal;
+        private long lastShortcutTime = -ShortcutCooldownMilliseconds;
         private bool disposing;
         private bool exitFromTray;
 
@@ -732,21 +732,23 @@ namespace Niilit
             log.Write((opened ? "Chat alert visible" : "Chat alert was not visible") + " (" + chatShortcut + ").");
         }
 
-        private void SendShortcutAlert(bool global)
+        private bool AcceptShortcutPress()
         {
             long now = hotkeyClock.ElapsedMilliseconds;
-            // Windows can deliver a global hotkey and a local key message for the same press.
-            if (global != lastHotkeyWasGlobal && now - lastHotkeyTime < 120) return;
-            lastHotkeyTime = now;
-            lastHotkeyWasGlobal = global;
-            ToggleAlert(NotificationShortcut);
+            // Both shortcuts change what is visible. A burst of either key should have one effect.
+            if (now - lastShortcutTime < ShortcutCooldownMilliseconds) return false;
+            lastShortcutTime = now;
+            return true;
         }
 
         protected override bool ProcessCmdKey(ref Message message, Keys keyData)
         {
-            if (!disposing && hotkeyMode.Checked && keyData == (Keys.Control | Keys.Shift | NotificationKey))
+            // Use the local shortcut only when Windows could not register the global one.
+            if (!disposing && hotkeyMode.Checked && hotkeyWindow == IntPtr.Zero &&
+                keyData == (Keys.Control | Keys.Shift | NotificationKey))
             {
-                if ((message.LParam.ToInt64() & PreviousKeyState) == 0) SendShortcutAlert(false);
+                if ((message.LParam.ToInt64() & PreviousKeyState) == 0 && AcceptShortcutPress())
+                    ToggleAlert(NotificationShortcut);
                 return true;
             }
             return base.ProcessCmdKey(ref message, keyData);
@@ -824,13 +826,13 @@ namespace Niilit
             if (!disposing && message.Msg == HotkeyMessage && message.WParam == new IntPtr(NotificationHotkey) &&
                 hotkeyWindow != IntPtr.Zero)
             {
-                SendShortcutAlert(true);
+                if (AcceptShortcutPress()) ToggleAlert(NotificationShortcut);
                 return;
             }
             if (!disposing && message.Msg == HotkeyMessage && message.WParam == new IntPtr(ChatAlertHotkey) &&
                 chatHotkeyWindow != IntPtr.Zero)
             {
-                ToggleChatAlertShortcut();
+                if (AcceptShortcutPress()) ToggleChatAlertShortcut();
                 return;
             }
             if (!disposing && message.Msg == WindowsAlerts.Callback && windows != null && windows.UpdateVisibility((int)message.LParam))

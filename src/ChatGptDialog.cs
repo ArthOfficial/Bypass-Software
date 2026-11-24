@@ -193,9 +193,9 @@ namespace Niilit
             get { return chatAlert != null && chatAlert.Visible ? chatAlert.Bounds : Rectangle.Empty; }
         }
 
-        public bool DismissFocusedChatAlert()
+        public bool DismissVisibleChatAlert()
         {
-            if (chatAlert == null || !chatAlert.ContainsFocus) return false;
+            if (chatAlert == null || !chatAlert.Visible || !chatAlert.CanFocus) return false;
             chatAlert.Dismiss();
             return true;
         }

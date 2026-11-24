@@ -6,6 +6,8 @@ Niilit is a Windows desktop app for screen sharing, recording with playback, and
 
 On Windows with .NET Framework 4.8, run `.\build.ps1` in PowerShell to build `niilit.exe`. Launch the executable from the project folder.
 
-The current version is **1.21.1**. Open **Chat alert** from Niilit or use **Ctrl+Shift+O** when the shortcut is enabled. The shortcut shows or hides the alert even while another app has focus. The alert stays pinned above other desktop windows while it is open. If the message box loses focus, click **Message · Click to type**. Select a display and click **Capture** or paste an image with **Ctrl+V**. Click its thumbnail to preview it. Use the gear beside **Send** to edit system instructions.
+The current version is **1.21.2**. Open **Chat alert** from Niilit or use **Ctrl+Shift+O** when the shortcut is enabled. The shortcut shows or hides the alert even while another app has focus. The alert stays pinned above other desktop windows while it is open. If the message box loses focus, click **Message · Click to type**. Select a display and click **Capture** or paste an image with **Ctrl+V**. Click its thumbnail to preview it. Use the gear beside **Send** to edit system instructions.
+
+Niilit ignores alert shortcut presses that arrive within 350 ms of an accepted press. This applies to both the Chat alert and the regular alert.
 
 GitHub pull requests record changes to the app. Recordings, logs, and local builds are stored on the machine that creates them.

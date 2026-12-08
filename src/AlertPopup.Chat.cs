@@ -13,21 +13,21 @@ namespace Niilit
     {
         private Label chatContext, chatStatus;
         private ChatPicker displays;
-        private TextBox chatLog, prompt;
-        private Button capture, send, viewRecentAttachment;
+        private TextBox prompt;
+        private ChatTranscript chatLog;
+        private ChatTranscript.MessageRow pendingUserRow, pendingReplyRow;
+        private Button capture, send;
         private Panel chatFooter;
         private FlowLayoutPanel draftImages;
         private readonly List<ChatImage> attachments = new List<ChatImage>();
         private readonly Action<ChatImage> preview;
         private bool ready, busy, responding, focusComposerOnActivate;
-        private int replyStart;
-        private ChatImage recentAttachment;
 
         public AlertPopup(Action<string, ChatImage[]> submit, Action stop, Action openAccounts,
             Action<DisplayChoice> captureDisplay, Action<ChatImage> preview, Action openSettings) : this(true)
         {
             this.preview = preview;
-            ClientSize = new Size(410, 386);
+            ClientSize = new Size(410, 416);
             KeyPreview = true;
             chatContext = Theme.Label("", Theme.Small, Theme.Muted);
             chatContext.AutoEllipsis = true;
@@ -40,30 +40,30 @@ namespace Niilit
             capture = Theme.Button("Capture");
             capture.AccessibleDescription = "Attach a screenshot of the selected display or all displays.";
             Theme.Place(this, capture, 310, 72, 84, 30);
-            chatLog = CreateChatField("Notification conversation", true);
-            Theme.Place(this, chatLog, 16, 113, 378, 122);
-            prompt = new AttachmentTextBox(PasteAttachment);
-            StyleChatField(prompt, "Message in notification", false);
+            chatLog = new ChatTranscript(compact: true) { AccessibleName = "Notification conversation" };
+            Theme.Place(this, chatLog, 16, 113, 378, 152);
+            prompt = new AttachmentTextBox(PasteAttachment)
+            {
+                AccessibleName = "Message in notification", Multiline = true, MaxLength = 0,
+                BorderStyle = BorderStyle.FixedSingle, ScrollBars = ScrollBars.Vertical,
+                BackColor = Theme.Field, ForeColor = Theme.Text
+            };
             var promptLabel = Theme.Label("Message · Click to type", Theme.Small, Theme.Muted);
             promptLabel.Cursor = Cursors.IBeam;
             promptLabel.Click += (sender, args) => prompt.Focus();
             prompt.GotFocus += (sender, args) => promptLabel.Text = "Message";
             prompt.LostFocus += (sender, args) => promptLabel.Text = "Message · Click to type";
-            Theme.Place(this, promptLabel, 16, 239, 378, 21);
-            Theme.Place(this, prompt, 16, 266, 378, 45);
+            Theme.Place(this, promptLabel, 16, 269, 378, 21);
+            Theme.Place(this, prompt, 16, 296, 378, 45);
             draftImages = new FlowLayoutPanel
             {
                 AutoScroll = true, WrapContents = false, Visible = false, AccessibleName = "Draft image attachments"
             };
-            Theme.Place(this, draftImages, 16, 319, 378, 74);
+            Theme.Place(this, draftImages, 16, 349, 378, 74);
             chatFooter = new Panel();
-            Theme.Place(this, chatFooter, 16, 319, 378, 59);
+            Theme.Place(this, chatFooter, 16, 349, 378, 59);
             var accounts = Theme.Button("Accounts");
             Theme.Place(chatFooter, accounts, 0, 0, 84, 30);
-            viewRecentAttachment = Theme.Button("Last image");
-            viewRecentAttachment.AccessibleName = "Preview the last sent image";
-            viewRecentAttachment.Visible = false;
-            Theme.Place(chatFooter, viewRecentAttachment, 92, 0, 92, 30);
             var settings = ChatGptDialog.IconButton("\uE713", "System instructions");
             Theme.Place(chatFooter, settings, 260, 0, 30, 30);
             send = Theme.Button("Send", true);
@@ -93,31 +93,11 @@ namespace Niilit
                 prompt.Focus();
                 captureDisplay(chosen);
             };
-            viewRecentAttachment.Click += (sender, args) => ShowAttachmentPreview(recentAttachment);
             settings.Click += (sender, args) => { openSettings(); prompt.Focus(); };
             KeyDown += (sender, args) => { if (args.KeyCode == Keys.Escape) Dismiss(); };
             dismiss.Click += (sender, args) => Dismiss();
             accounts.Click += (sender, args) => { Dismiss(); openAccounts(); };
             UpdateChatButtons();
-        }
-
-        private static TextBox CreateChatField(string name, bool readOnly)
-        {
-            var box = new TextBox();
-            StyleChatField(box, name, readOnly);
-            return box;
-        }
-
-        private static void StyleChatField(TextBox box, string name, bool readOnly)
-        {
-            box.AccessibleName = name;
-            box.ReadOnly = readOnly;
-            box.Multiline = true;
-            box.MaxLength = 0;
-            box.BorderStyle = BorderStyle.FixedSingle;
-            box.ScrollBars = ScrollBars.Vertical;
-            box.BackColor = Theme.Field;
-            box.ForeColor = Theme.Text;
         }
 
         public void PresentChat()
@@ -162,42 +142,37 @@ namespace Niilit
 
         public void SetChatHistory(IEnumerable<ChatMessage> history)
         {
-            chatLog.Text = String.Join("\r\n\r\n", history.Select(DisplayMessage));
-            ScrollChatLog();
-            recentAttachment = history.SelectMany(entry => entry.Images).LastOrDefault();
-            viewRecentAttachment.Visible = recentAttachment != null;
+            pendingUserRow = pendingReplyRow = null;
+            chatLog.ClearMessages();
+            foreach (var message in history) chatLog.Add(message, ShowAttachmentPreview);
         }
 
         public void BeginChatReply(ChatMessage user)
         {
-            if (chatLog.TextLength > 0) chatLog.AppendText("\r\n\r\n");
-            chatLog.AppendText(DisplayMessage(user) + "\r\n\r\nChatGPT\r\n");
-            replyStart = chatLog.TextLength;
-            SetChatReply("Thinking…");
+            pendingUserRow = chatLog.Add(user, ShowAttachmentPreview);
+            pendingReplyRow = chatLog.Add(new ChatMessage(true, "Thinking…"), ShowAttachmentPreview);
         }
 
         public void SetChatReply(string text)
         {
-            chatLog.Select(replyStart, chatLog.TextLength - replyStart);
-            chatLog.SelectedText = WindowsLines(text);
-            ScrollChatLog();
+            if (pendingReplyRow == null) return;
+            bool follow = chatLog.AtEnd;
+            pendingReplyRow.SetText(text);
+            if (follow) chatLog.ScrollToEnd();
         }
 
-        private void ScrollChatLog()
+        public void CompleteChatReply(string text)
         {
-            chatLog.SelectionStart = chatLog.TextLength;
-            chatLog.SelectionLength = 0;
-            chatLog.ScrollToCaret();
+            SetChatReply(text);
+            pendingUserRow = pendingReplyRow = null;
         }
 
-        private static string DisplayMessage(ChatMessage entry)
+        public void RemovePendingChatReply()
         {
-            string label = entry.Assistant ? "ChatGPT" : "You";
-            string photos = entry.Images.Length == 0 ? "" : "\r\n" + String.Join(", ", entry.Images.Select(image => image.Name));
-            return label + photos + (entry.Text.Length == 0 ? "" : "\r\n" + WindowsLines(entry.Text));
+            if (pendingReplyRow != null) chatLog.Remove(pendingReplyRow);
+            if (pendingUserRow != null) chatLog.Remove(pendingUserRow);
+            pendingUserRow = pendingReplyRow = null;
         }
-
-        private static string WindowsLines(string value) { return value.Replace("\r\n", "\n").Replace("\n", "\r\n"); }
 
         public void SetDraft(string text) { prompt.Text = text; }
 

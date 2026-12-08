@@ -595,7 +595,7 @@ namespace Niilit
                 sending = true;
                 currentMessage = message;
                 status.Text = "Waiting for ChatGPT…";
-                SyncAlertHistory();
+                if (chatAlert != null && !chatAlert.IsDisposed) chatAlert.BeginChatReply(message);
                 RefreshControls();
                 using (var update = new System.Windows.Forms.Timer { Interval = 80 })
                 using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
@@ -624,6 +624,7 @@ namespace Niilit
                     if (followReply) transcript.ScrollToEnd();
                     history.Add(message);
                     history.Add(new ChatMessage(true, reply));
+                    if (chatAlert != null && !chatAlert.IsDisposed) chatAlert.CompleteChatReply(reply);
                     status.Text = "";
                     completedReply = reply;
                 }
@@ -634,6 +635,7 @@ namespace Niilit
                 {
                     transcript.Remove(replyRow);
                     transcript.Remove(userRow);
+                    if (chatAlert != null && !chatAlert.IsDisposed) chatAlert.RemovePendingChatReply();
                     if (fromAlert && chatAlert != null && !chatAlert.IsDisposed)
                         chatAlert.RestoreDraft(draft, photos);
                     if (!fromAlert)
@@ -650,11 +652,7 @@ namespace Niilit
                 sending = false;
                 currentMessage = null;
                 currentReply = "";
-                if (!IsDisposed)
-                {
-                    SyncAlertHistory();
-                    RefreshControls();
-                }
+                if (!IsDisposed) RefreshControls();
             }
             if (completedReply != null && notifyReplies && !notify(completedReply))
                 status.Text = "Reply received. Windows did not accept the notification.";

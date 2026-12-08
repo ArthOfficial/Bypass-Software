@@ -12,11 +12,19 @@ namespace Niilit
             FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = Padding.Empty
         };
         private readonly Label empty = Theme.Label("Start a conversation", Theme.Title, Theme.Muted);
+        private readonly bool compact;
 
-        public ChatTranscript()
+        public ChatTranscript(bool compact = false)
         {
+            this.compact = compact;
             AutoScroll = true;
             AccessibleName = "Conversation";
+            if (compact)
+            {
+                BackColor = Theme.Stage;
+                BorderStyle = BorderStyle.FixedSingle;
+                empty.Font = Theme.Small;
+            }
             empty.TextAlign = ContentAlignment.MiddleCenter;
             empty.Dock = DockStyle.Fill;
             Controls.Add(empty);
@@ -39,7 +47,7 @@ namespace Niilit
         public MessageRow Add(ChatMessage message, Action<ChatImage> preview)
         {
             empty.Visible = false;
-            var row = new MessageRow(message, preview) { Width = RowWidth };
+            var row = new MessageRow(message, preview, compact) { Width = RowWidth };
             messages.Controls.Add(row);
             ScrollToEnd();
             return row;
@@ -61,6 +69,8 @@ namespace Niilit
         internal sealed class MessageRow : Panel
         {
             private readonly bool assistant;
+            private readonly int padding;
+            private readonly Size thumbnailSize;
             private readonly Panel card = new Panel();
             private readonly Label author;
             private readonly FlowLayoutPanel images = new FlowLayoutPanel { WrapContents = true };
@@ -69,10 +79,12 @@ namespace Niilit
                 BorderStyle = BorderStyle.None, ReadOnly = true, Multiline = true, MaxLength = 0
             };
 
-            public MessageRow(ChatMessage message, Action<ChatImage> preview)
+            public MessageRow(ChatMessage message, Action<ChatImage> preview, bool compact)
             {
                 assistant = message.Assistant;
-                Margin = new Padding(0, 4, 0, 10);
+                padding = compact ? 8 : 12;
+                thumbnailSize = compact ? new Size(58, 40) : new Size(128, 86);
+                Margin = compact ? new Padding(0, 2, 0, 4) : new Padding(0, 4, 0, 10);
                 if (!assistant) Theme.StyleCard(card);
                 else card.BackColor = Theme.Background;
                 author = Theme.Label(assistant ? "ChatGPT" : "You", Theme.SmallBold, Theme.Muted);
@@ -85,7 +97,7 @@ namespace Niilit
                 card.Controls.Add(text);
                 Controls.Add(card);
                 foreach (var image in message.Images)
-                    images.Controls.Add(ChatThumbnail.Create(image, preview, 128, 86));
+                    images.Controls.Add(ChatThumbnail.Create(image, preview, thumbnailSize.Width, thumbnailSize.Height));
                 SizeChanged += (sender, args) => Arrange();
                 SetText(message.Text);
             }
@@ -98,36 +110,39 @@ namespace Niilit
 
             private void Arrange()
             {
+                int horizontalPadding = padding * 2;
+                int tileWidth = thumbnailSize.Width + 8;
                 int maximum = Math.Max(40, Math.Min(Width - 24, assistant ? 684 : 610));
                 var flags = TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix;
                 int width = maximum;
                 if (!assistant)
                 {
-                    int words = TextRenderer.MeasureText(text.Text, text.Font, new Size(maximum - 24, Int32.MaxValue), flags).Width;
-                    int tiles = Math.Min(maximum - 24, images.Controls.Count * 136);
-                    width = Math.Min(maximum, Math.Max(100, 32 + Math.Max(words, tiles)));
+                    int contentWidth = maximum - horizontalPadding;
+                    int words = TextRenderer.MeasureText(text.Text, text.Font, new Size(contentWidth, Int32.MaxValue), flags).Width;
+                    int tiles = Math.Min(contentWidth, images.Controls.Count * tileWidth);
+                    width = Math.Min(maximum, Math.Max(100, horizontalPadding + 8 + Math.Max(words, tiles)));
                 }
                 int left = assistant ? Math.Max(8, (Width - 844) / 2) :
                     Math.Max(8, Width - width - Math.Max(10, (Width - 844) / 2));
-                int innerWidth = width - 24;
-                int y = 12;
-                author.SetBounds(12, y, innerWidth, 18);
+                int innerWidth = width - horizontalPadding;
+                int y = padding;
+                author.SetBounds(padding, y, innerWidth, 18);
                 y += 23;
                 if (images.Controls.Count != 0)
                 {
-                    int columns = Math.Max(1, innerWidth / 136);
+                    int columns = Math.Max(1, innerWidth / tileWidth);
                     int rows = (images.Controls.Count + columns - 1) / columns;
-                    images.SetBounds(12, y, innerWidth, rows * 92);
+                    images.SetBounds(padding, y, innerWidth, rows * (thumbnailSize.Height + 6));
                     y += images.Height + 4;
                 }
                 if (text.TextLength > 0)
                 {
                     int height = TextRenderer.MeasureText(text.Text, text.Font, new Size(innerWidth, Int32.MaxValue), flags).Height + 8;
-                    text.SetBounds(12, y, innerWidth, height);
+                    text.SetBounds(padding, y, innerWidth, height);
                     y += height;
                 }
                 text.Visible = text.TextLength > 0;
-                card.SetBounds(left, 0, width, y + 12);
+                card.SetBounds(left, 0, width, y + padding);
                 Height = card.Height;
             }
         }

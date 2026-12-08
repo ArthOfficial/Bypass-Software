@@ -6,9 +6,9 @@ Niilit is a Windows desktop app for screen sharing, recording with playback, and
 
 On Windows with .NET Framework 4.8, run `.\build.ps1` in PowerShell to build `niilit.exe`. Launch the executable from the project folder.
 
-The current version is **1.22.2**. Open **Chat alert** from Niilit or press **Ctrl+Shift+O**. In **Notifications**, use the Chat shortcut menu to select **Chat F9**, return to **Chat Ctrl+Shift+O**, or turn the shortcut off. The setting applies until Niilit exits. The shortcut shows or hides the alert even while another app has focus. The alert stays pinned above other desktop windows while it is open.
+The current version is **1.23.0**. Open **Chat alert** from Niilit or press **Ctrl+Shift+O**. In **Notifications**, use the Chat shortcut menu to select **Chat F9**, return to **Chat Ctrl+Shift+O**, or turn the shortcut off. The setting applies until Niilit exits. The shortcut shows or hides the alert even while another app has focus. The alert stays pinned above other desktop windows while it is open.
 
-If the message box loses focus, click **Message · Click to type**. Select a display and click **Capture** or paste an image with **Ctrl+V**. Click its thumbnail to preview it. With an image-capable model selected, click **Send** to get a reply even if the message box is blank. Use the gear beside **Send** to edit system instructions.
+If the message box loses focus, click **Message · Click to type**. Select a display and click **Capture** for each screenshot you want to attach, or paste an image with **Ctrl+V**. Click a thumbnail to preview it. With an image-capable model selected, **Send** submits all draft images together, even with a blank message box. Sent images stay in the local chat history and are excluded from later requests. Use the gear beside **Send** to edit system instructions.
 
 Niilit ignores alert shortcut presses that arrive within 200 ms of an accepted press. This applies to both the Chat alert and the regular alert.
 

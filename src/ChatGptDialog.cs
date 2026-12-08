@@ -205,9 +205,9 @@ namespace Niilit
             if (chatAlert == null || chatAlert.IsDisposed)
             {
                 chatAlert = new AlertPopup(
-                    (text, photo) =>
+                    (text, photos) =>
                     {
-                        if (CanSendMessage) Run(token => SendMessage(text, photo == null ? new ChatImage[0] : new[] { photo }, true, token));
+                        if (CanSendMessage) Run(token => SendMessage(text, photos, true, token));
                     },
                     () => { if (sending && pending != null) pending.Cancel(); },
                     () => PresentChat(true),
@@ -482,7 +482,7 @@ namespace Niilit
             status.Text = "Capturing " + display.Title + "…";
             byte[] bytes = await CapturePixels(chatAlert, display.Area, cancellation);
             if (chatAlert == null || chatAlert.IsDisposed) return;
-            chatAlert.SetAttachment(new ChatImage(display.Title + " screenshot", bytes, "image/jpeg"));
+            chatAlert.AddAttachment(new ChatImage(display.Title + " screenshot", bytes, "image/jpeg"));
             status.Text = "";
         }
 
@@ -543,7 +543,7 @@ namespace Niilit
             if (clearDraft && chatAlert != null && !chatAlert.IsDisposed)
             {
                 chatAlert.SetDraft("");
-                chatAlert.SetAttachment(null);
+                chatAlert.ClearAttachments();
             }
             if (!clearDraft) return;
             composer.Clear();
@@ -561,10 +561,12 @@ namespace Niilit
             string text = draft.Trim();
             if (text.Length == 0 && photos.Length == 0) return;
             var model = models.SelectedItem as ChatGptPlan.Model;
-            bool canSend = Connected && !needsSignIn && model != null;
-            bool attachOnly = text.Length == 0 && (!canSend || !model.SupportsImages);
-            if (!attachOnly && !canSend) return;
-            if (!attachOnly && !model.SupportsImages && photos.Length > 0)
+            if (!Connected || needsSignIn || model == null)
+            {
+                status.Text = "Connect ChatGPT and choose a model to send this message.";
+                return;
+            }
+            if (!model.SupportsImages && photos.Length > 0)
                 throw new InvalidOperationException("Choose an image-capable model before sending, or remove the attachments.");
 
             var message = new ChatMessage(false, text, photos);
@@ -572,7 +574,7 @@ namespace Niilit
             if (fromAlert)
             {
                 chatAlert.SetDraft("");
-                chatAlert.SetAttachment(null);
+                chatAlert.ClearAttachments();
             }
             else
             {
@@ -580,18 +582,10 @@ namespace Niilit
                 attachments.Clear();
                 RenderAttachments();
             }
-            if (attachOnly)
-            {
-                history.Add(message);
-                SyncAlertHistory();
-                status.Text = model != null && !model.SupportsImages ? "Image attached. Choose an image-capable model to use it." :
-                    "Image attached. Send a message to include it in the chat.";
-                return;
-            }
-
-            var previous = model.SupportsImages ? history.ToArray() :
-                history.Where(item => item.Text.Length > 0).Select(item => new ChatMessage(item.Assistant, item.Text)).ToArray();
-            var conversation = previous.Concat(new[] { message }).ToArray();
+            // Keep the text conversation and send image bytes only with the turn that attached them.
+            var conversation = history.Select(item => item.Images.Length == 0 ? item :
+                new ChatMessage(item.Assistant, item.Text.Length == 0 ? "[Image attached in an earlier turn]" : item.Text))
+                .Concat(new[] { message }).ToArray();
             var replyRow = transcript.Add(new ChatMessage(true, "Thinking…"), PreviewImage);
             var rendered = new StringBuilder();
             bool changed = false;
@@ -600,8 +594,7 @@ namespace Niilit
             {
                 sending = true;
                 currentMessage = message;
-                status.Text = model.SupportsImages || !history.Any(item => item.Images.Length > 0)
-                    ? "Waiting for ChatGPT…" : "Waiting for ChatGPT… Earlier images are omitted for this model.";
+                status.Text = "Waiting for ChatGPT…";
                 SyncAlertHistory();
                 RefreshControls();
                 using (var update = new System.Windows.Forms.Timer { Interval = 80 })
@@ -642,7 +635,7 @@ namespace Niilit
                     transcript.Remove(replyRow);
                     transcript.Remove(userRow);
                     if (fromAlert && chatAlert != null && !chatAlert.IsDisposed)
-                        chatAlert.RestoreDraft(draft, photos.FirstOrDefault());
+                        chatAlert.RestoreDraft(draft, photos);
                     if (!fromAlert)
                     {
                         composer.Text = draft;

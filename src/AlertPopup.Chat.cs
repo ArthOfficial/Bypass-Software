@@ -12,7 +12,7 @@ namespace Niilit
     internal sealed partial class AlertPopup
     {
         private Label chatContext, chatStatus, fiveHourLimit;
-        private ChatPicker displays;
+        private ChatPicker displays, accountPicker;
         private TextBox prompt;
         private ChatTranscript chatLog;
         private ChatTranscript.MessageRow pendingUserRow, pendingReplyRow;
@@ -22,8 +22,10 @@ namespace Niilit
         private readonly List<ChatImage> attachments = new List<ChatImage>();
         private readonly Action<ChatImage> preview;
         private bool ready, busy, responding, focusComposerOnActivate;
+        private int activeAccountIndex;
 
         public AlertPopup(Action<string, ChatImage[]> submit, Action stop, Action openAccounts,
+            Action<ChatGptDialog.AccountOption> switchAccount,
             Action<DisplayChoice> captureDisplay, Action<ChatImage> preview, Action openSettings, Action redeemReset) : this(true)
         {
             this.preview = preview;
@@ -31,7 +33,26 @@ namespace Niilit
             KeyPreview = true;
             chatContext = Theme.Label("", Theme.Small, Theme.Muted);
             chatContext.AutoEllipsis = true;
-            Theme.Place(this, chatContext, 68, 39, 322, 20);
+            Theme.Place(this, chatContext, 260, 39, 134, 26);
+            accountPicker = new ChatPicker("Switch ChatGPT account", item =>
+            {
+                var account = item as ChatGptDialog.AccountOption;
+                return account == null ? item.ToString() : account.AlertLabel;
+            }) { Placeholder = "Accounts", AutoEllipsis = true, Font = Theme.Small };
+            Theme.Place(this, accountPicker, 68, 39, 184, 26);
+            accountPicker.SelectionChangeCommitted += (sender, args) =>
+            {
+                var selected = accountPicker.SelectedItem as ChatGptDialog.AccountOption;
+                if (selected != null)
+                {
+                    switchAccount(selected);
+                    prompt.Focus();
+                    return;
+                }
+                accountPicker.SelectedIndex = activeAccountIndex;
+                Dismiss();
+                openAccounts();
+            };
             var dismiss = Theme.Button("×");
             dismiss.AccessibleName = "Close chat notification";
             Theme.Place(this, dismiss, 367, 12, 27, 25);
@@ -62,8 +83,6 @@ namespace Niilit
             Theme.Place(this, draftImages, 16, 349, 378, 74);
             chatFooter = new Panel();
             Theme.Place(this, chatFooter, 16, 349, 378, 59);
-            var accounts = Theme.Button("Accounts");
-            Theme.Place(chatFooter, accounts, 0, 0, 73, 30);
             fiveHourLimit = Theme.Label("", Theme.Small, Theme.Muted);
             fiveHourLimit.Visible = false;
             Theme.Place(chatFooter, fiveHourLimit, 79, 0, 96, 30);
@@ -104,7 +123,6 @@ namespace Niilit
             settings.Click += (sender, args) => { openSettings(); prompt.Focus(); };
             KeyDown += (sender, args) => { if (args.KeyCode == Keys.Escape) Dismiss(); };
             dismiss.Click += (sender, args) => Dismiss();
-            accounts.Click += (sender, args) => { Dismiss(); openAccounts(); };
             UpdateChatButtons();
         }
 
@@ -146,6 +164,16 @@ namespace Niilit
             displays.AddRange(available);
             if (available.Length > 0) displays.SelectedIndex = Math.Max(0, index);
             UpdateChatButtons();
+        }
+
+        public void SetAccounts(IEnumerable<object> options, int selectedIndex)
+        {
+            activeAccountIndex = selectedIndex;
+            accountPicker.Clear();
+            accountPicker.AddRange(options);
+            accountPicker.Add("Manage accounts…");
+            accountPicker.SelectedIndex = selectedIndex;
+            accountPicker.UpdateLabel();
         }
 
         public void SetChatHistory(IEnumerable<ChatMessage> history)
@@ -301,6 +329,7 @@ namespace Niilit
         {
             capture.Enabled = !busy && displays.SelectedItem != null;
             displays.Enabled = !busy && displays.ItemCount > 0;
+            accountPicker.Enabled = !busy;
             resetUsage.Enabled = !busy;
             draftImages.Enabled = !busy;
             send.Text = responding ? "Stop" : "Send";

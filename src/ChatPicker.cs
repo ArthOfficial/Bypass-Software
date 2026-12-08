@@ -8,15 +8,18 @@ namespace Niilit
     internal sealed class ChatPicker : Button
     {
         private readonly List<object> items = new List<object>();
+        private readonly Func<object, string> formatItem;
         private int index = -1;
         public string Placeholder { get; set; }
         public int ItemCount { get { return items.Count; } }
+        public IEnumerable<object> Items { get { return items; } }
         public object SelectedItem { get { return index < 0 ? null : items[index]; } }
         public event EventHandler SelectedIndexChanged;
         public event EventHandler SelectionChangeCommitted;
 
-        public ChatPicker(string accessibleName)
+        public ChatPicker(string accessibleName, Func<object, string> formatItem = null)
         {
+            this.formatItem = formatItem ?? (item => item.ToString());
             AccessibleName = accessibleName;
             AccessibleRole = AccessibleRole.ComboBox;
             TextAlign = ContentAlignment.MiddleLeft;
@@ -47,7 +50,7 @@ namespace Niilit
         public int Add(object item) { items.Add(item); return items.Count - 1; }
         public void AddRange(IEnumerable<object> options) { items.AddRange(options); }
         public void Clear() { items.Clear(); SelectedIndex = -1; }
-        public void UpdateLabel() { Text = SelectedItem == null ? Placeholder : SelectedItem.ToString(); }
+        public void UpdateLabel() { Text = SelectedItem == null ? Placeholder : formatItem(SelectedItem); }
 
         protected override void OnClick(EventArgs args)
         {
@@ -62,16 +65,17 @@ namespace Niilit
             for (int i = 0; i < items.Count; i++)
             {
                 int choice = i;
+                object item = items[i];
                 var option = new ToolStripMenuItem
                 {
-                    Text = items[i].ToString().Replace("&", "&&"),
+                    Text = formatItem(item).Replace("&", "&&"),
                     ForeColor = Theme.Text,
                     Checked = i == index,
                     Padding = new Padding(9, 4, 14, 4)
                 };
                 option.Click += (sender, click) =>
                 {
-                    if (choice == index) return;
+                    if (choice == index || choice >= items.Count || !ReferenceEquals(items[choice], item)) return;
                     SelectedIndex = choice;
                     if (SelectionChangeCommitted != null) SelectionChangeCommitted(this, EventArgs.Empty);
                 };

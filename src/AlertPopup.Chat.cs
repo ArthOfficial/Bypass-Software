@@ -11,12 +11,12 @@ namespace Niilit
 {
     internal sealed partial class AlertPopup
     {
-        private Label chatContext, chatStatus;
+        private Label chatContext, chatStatus, fiveHourLimit;
         private ChatPicker displays;
         private TextBox prompt;
         private ChatTranscript chatLog;
         private ChatTranscript.MessageRow pendingUserRow, pendingReplyRow;
-        private Button capture, send;
+        private Button capture, send, resetUsage;
         private Panel chatFooter;
         private FlowLayoutPanel draftImages;
         private readonly List<ChatImage> attachments = new List<ChatImage>();
@@ -24,7 +24,7 @@ namespace Niilit
         private bool ready, busy, responding, focusComposerOnActivate;
 
         public AlertPopup(Action<string, ChatImage[]> submit, Action stop, Action openAccounts,
-            Action<DisplayChoice> captureDisplay, Action<ChatImage> preview, Action openSettings) : this(true)
+            Action<DisplayChoice> captureDisplay, Action<ChatImage> preview, Action openSettings, Action redeemReset) : this(true)
         {
             this.preview = preview;
             ClientSize = new Size(410, 416);
@@ -64,6 +64,14 @@ namespace Niilit
             Theme.Place(this, chatFooter, 16, 349, 378, 59);
             var accounts = Theme.Button("Accounts");
             Theme.Place(chatFooter, accounts, 0, 0, 84, 30);
+            fiveHourLimit = Theme.Label("", Theme.Small, Theme.Muted);
+            fiveHourLimit.Visible = false;
+            Theme.Place(chatFooter, fiveHourLimit, 92, 0, 101, 30);
+            resetUsage = Theme.Button("Reset");
+            resetUsage.AccessibleName = "Use a banked Codex reset";
+            resetUsage.Visible = false;
+            resetUsage.Click += (sender, args) => redeemReset();
+            Theme.Place(chatFooter, resetUsage, 196, 0, 57, 30);
             var settings = ChatGptDialog.IconButton("\uE713", "System instructions");
             Theme.Place(chatFooter, settings, 260, 0, 30, 30);
             send = Theme.Button("Send", true);
@@ -280,10 +288,19 @@ namespace Niilit
             if (restoreFocus) prompt.Focus();
         }
 
+        public void SetUsage(int? remaining, int resets)
+        {
+            fiveHourLimit.Visible = remaining.HasValue;
+            fiveHourLimit.Text = remaining.HasValue ? "5hr limit: " + remaining.Value + "%" : "";
+            resetUsage.Visible = resets > 0;
+            resetUsage.AccessibleDescription = resets == 1 ? "1 banked reset available." : resets + " banked resets available.";
+        }
+
         private void UpdateChatButtons()
         {
             capture.Enabled = !busy && displays.SelectedItem != null;
             displays.Enabled = !busy && displays.ItemCount > 0;
+            resetUsage.Enabled = !busy;
             draftImages.Enabled = !busy;
             send.Text = responding ? "Stop" : "Send";
             send.Enabled = responding || (ready && !busy && (attachments.Count > 0 || !String.IsNullOrWhiteSpace(prompt.Text)));

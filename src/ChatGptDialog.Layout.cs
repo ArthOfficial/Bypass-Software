@@ -321,8 +321,9 @@ namespace BypassSoftware
                 instructions = editor.Text.Trim();
                 notifyReplies = notification.Checked;
                 try { ChatPreferences.Save(instructions, notifyReplies); status.Text = "Settings saved."; }
-                catch (System.Security.SecurityException) { status.Text = "Settings applied for this session. Windows did not save them."; }
-                catch (UnauthorizedAccessException) { status.Text = "Settings applied for this session. Windows did not save them."; }
+                catch (System.Security.SecurityException) { status.Text = "Settings applied for this session. Could not save them."; }
+                catch (UnauthorizedAccessException) { status.Text = "Settings applied for this session. Could not save them."; }
+                catch (System.IO.IOException) { status.Text = "Settings applied for this session. Could not save them."; }
             }
         }
     }

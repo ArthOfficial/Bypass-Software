@@ -63,15 +63,15 @@ namespace Niilit
             chatFooter = new Panel();
             Theme.Place(this, chatFooter, 16, 349, 378, 59);
             var accounts = Theme.Button("Accounts");
-            Theme.Place(chatFooter, accounts, 0, 0, 84, 30);
+            Theme.Place(chatFooter, accounts, 0, 0, 73, 30);
             fiveHourLimit = Theme.Label("", Theme.Small, Theme.Muted);
             fiveHourLimit.Visible = false;
-            Theme.Place(chatFooter, fiveHourLimit, 92, 0, 101, 30);
+            Theme.Place(chatFooter, fiveHourLimit, 79, 0, 96, 30);
             resetUsage = Theme.Button("Reset");
             resetUsage.AccessibleName = "Use a banked Codex reset";
             resetUsage.Visible = false;
             resetUsage.Click += (sender, args) => redeemReset();
-            Theme.Place(chatFooter, resetUsage, 196, 0, 57, 30);
+            Theme.Place(chatFooter, resetUsage, 179, 0, 74, 30);
             var settings = ChatGptDialog.IconButton("\uE713", "System instructions");
             Theme.Place(chatFooter, settings, 260, 0, 30, 30);
             send = Theme.Button("Send", true);
@@ -292,6 +292,7 @@ namespace Niilit
         {
             fiveHourLimit.Visible = remaining.HasValue;
             fiveHourLimit.Text = remaining.HasValue ? "5hr limit: " + remaining.Value + "%" : "";
+            resetUsage.Text = "Reset (" + resets + ")";
             resetUsage.Visible = resets > 0;
             resetUsage.AccessibleDescription = resets == 1 ? "1 banked reset available." : resets + " banked resets available.";
         }

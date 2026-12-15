@@ -11,7 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
-namespace Niilit
+namespace BypassSoftware
 {
     internal sealed class CodexAccess
     {
@@ -19,6 +19,7 @@ namespace Niilit
         private readonly Func<string> executable;
         private readonly Action<string> openBrowser;
 
+        // Codex credentials are scoped to this profile path, which predates the display name.
         public CodexAccess(string profileId = "") : this(
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Niilit",
                 profileId.Length == 0 ? "codex" : Path.Combine("codex-profiles", profileId)),
@@ -278,7 +279,7 @@ namespace Niilit
             try { rpc = new Connection(start); }
             catch (System.ComponentModel.Win32Exception)
             {
-                throw new InvalidOperationException("Niilit could not start the installed Codex runtime. Check that codex.exe opens on this PC.");
+                throw new InvalidOperationException("Bypass Software could not start the installed Codex runtime. Check that codex.exe opens on this PC.");
             }
             try
             {
@@ -287,7 +288,7 @@ namespace Niilit
                     timeout.CancelAfter(TimeSpan.FromSeconds(15));
                     await rpc.Call("initialize", new
                     {
-                        clientInfo = new { name = "niilit", title = "Niilit", version = typeof(CodexAccess).Assembly.GetName().Version.ToString() }
+                        clientInfo = new { name = "bypass_software", title = "Bypass Software", version = typeof(CodexAccess).Assembly.GetName().Version.ToString() }
                     }, timeout.Token);
                     await rpc.Notify("initialized", token);
                 }
@@ -432,7 +433,7 @@ namespace Niilit
                     var message = json.Deserialize<Dictionary<string, object>>(line);
                     if (message.ContainsKey("method") && Field(message, "id") != null)
                     {
-                        await Write(new { id = message["id"], error = new { code = -32601, message = "Niilit does not accept tool requests." } }, token);
+                        await Write(new { id = message["id"], error = new { code = -32601, message = "Bypass Software does not accept tool requests." } }, token);
                         continue;
                     }
                     return message;

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Niilit Screen Share</title>
+  <title>Bypass Software Screen Share</title>
   <style>
     :root { color-scheme: dark; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; background: #191919; color: #f2f2f2; --muted: #b7b7b7; --field: #303030; --border: #444; --stage: #131313; }
     * { box-sizing: border-box; }
@@ -33,7 +33,7 @@
 </head>
 <body>
   <header>
-    <h1>Niilit Screen Share</h1>
+    <h1>Bypass Software Screen Share</h1>
     <div id="status" role="status">Connecting</div>
     <button id="show-screenshot" type="button" hidden>Latest screenshot</button>
     <button id="fullscreen" type="button" disabled>Full screen</button>
@@ -43,7 +43,7 @@
     <p id="message">Waiting for the shared screen…</p>
     <dialog id="screenshot" aria-labelledby="screenshot-heading">
       <h2 id="screenshot-heading">Screenshot</h2>
-      <img id="screenshot-image" alt="Screenshot from Niilit">
+      <img id="screenshot-image" alt="Screenshot from Bypass Software">
       <div class="actions">
         <a id="save-screenshot" download>Save screenshot</a>
         <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a>
@@ -101,7 +101,7 @@
         screenshotUrl = URL.createObjectURL(blob);
         screenshotImage.src = screenshotUrl;
         saveScreenshot.href = screenshotUrl;
-        saveScreenshot.download = 'niilit-screenshot-' + version + '.jpg';
+        saveScreenshot.download = 'bypass-software-screenshot-' + version + '.jpg';
         showScreenshot.hidden = false;
         if (!screenshotDialog.open) screenshotDialog.showModal();
       } catch {

@@ -5,7 +5,7 @@ using System.IO;
 using System.Text;
 using System.Threading;
 
-namespace Niilit
+namespace BypassSoftware
 {
     internal sealed class ActivityLog : IDisposable
     {

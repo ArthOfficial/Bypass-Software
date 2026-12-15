@@ -9,7 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-namespace Niilit
+namespace BypassSoftware
 {
     internal sealed partial class ChatGptDialog : Form
     {
@@ -368,7 +368,7 @@ namespace Niilit
         private static Image LoadChatGptMark()
         {
             // Official white mark from developers.openai.com/assets/siwc/chatgpt-logo-white.svg.
-            using (var stream = typeof(ChatGptDialog).Assembly.GetManifestResourceStream("Niilit.ChatGptMark.png"))
+            using (var stream = typeof(ChatGptDialog).Assembly.GetManifestResourceStream("BypassSoftware.ChatGptMark.png"))
             using (var original = Image.FromStream(stream))
                 return new Bitmap(original, 21, 21);
         }
@@ -404,7 +404,7 @@ namespace Niilit
                             catch (OperationCanceledException)
                             {
                                 cancellation.ThrowIfCancellationRequested();
-                                throw new InvalidOperationException("Codex sign-in timed out. You can start again from Niilit.");
+                                throw new InvalidOperationException("Codex sign-in timed out. You can start again from Bypass Software.");
                             }
                         }
                     }
@@ -455,7 +455,7 @@ namespace Niilit
             {
                 case ChatGptPlan.SignInStage.WaitingForBrowser:
                     message = newAccount ? "Choose the account to add in your browser. Your existing accounts stay signed in." :
-                        "Finish sign-in in your browser, then return to Niilit.";
+                        "Finish sign-in in your browser, then return to Bypass Software.";
                     break;
                 case ChatGptPlan.SignInStage.ExchangingCode:
                     message = "The browser returned. Completing sign-in with OpenAI…";
@@ -483,7 +483,7 @@ namespace Niilit
             if (Sharing) return "Stop sharing before signing in.";
             if (UsingCodex) return "Sign in through Codex to see the models and limits for your ChatGPT account.";
             if (plan.SignedIn) return "Allow plan usage to load the models available to this account.";
-            return "Use your ChatGPT plan for eligible chat requests in Niilit.";
+            return "Use your ChatGPT plan for eligible chat requests in Bypass Software.";
         }
 
         private void ShowAccounts()

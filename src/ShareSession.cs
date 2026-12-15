@@ -12,7 +12,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 
-namespace Niilit
+namespace BypassSoftware
 {
     internal sealed class ShareSession : IDisposable
     {
@@ -27,7 +27,7 @@ namespace Niilit
             {
                 LocalUrl = server.ViewerUrl(IPAddress.Loopback);
                 ViewerUrl = localOnly ? LocalUrl : server.ViewerUrl(FindLanAddress());
-                var capture = new Thread(() => Capture(area)) { IsBackground = true, Name = "Niilit screen capture" };
+                var capture = new Thread(() => Capture(area)) { IsBackground = true, Name = "Bypass Software screen capture" };
                 capture.Start();
             }
             catch
@@ -199,7 +199,7 @@ namespace Niilit
             {
                 listener.Start(MaxConnections);
                 port = ((IPEndPoint)listener.LocalEndpoint).Port;
-                var accept = new Thread(AcceptClients) { IsBackground = true, Name = "Niilit viewer listener" };
+                var accept = new Thread(AcceptClients) { IsBackground = true, Name = "Bypass Software viewer listener" };
                 accept.Start();
             }
             catch
@@ -214,7 +214,7 @@ namespace Niilit
 
         private static byte[] LoadViewerPage()
         {
-            using (Stream source = Assembly.GetExecutingAssembly().GetManifestResourceStream("Niilit.Viewer.html"))
+            using (Stream source = Assembly.GetExecutingAssembly().GetManifestResourceStream("BypassSoftware.Viewer.html"))
             using (var destination = new MemoryStream())
             {
                 source.CopyTo(destination);

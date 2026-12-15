@@ -3,7 +3,7 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-namespace Niilit
+namespace BypassSoftware
 {
     internal sealed partial class AlertPopup : Form
     {
@@ -28,7 +28,7 @@ namespace Niilit
         private AlertPopup(bool interactive)
         {
             this.interactive = interactive;
-            Text = interactive ? "Niilit chat notification" : "Niilit alert";
+            Text = interactive ? "Bypass Software chat notification" : "Bypass Software alert";
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
             FormBorderStyle = FormBorderStyle.None;
@@ -41,7 +41,7 @@ namespace Niilit
             if (!interactive) Opacity = .98; // Layered Windows can pass pointer input through the passive popup.
 
             Theme.Place(this, new AppMark(), 16, 20, 40, 40);
-            Theme.Place(this, Theme.Label("Niilit notification", Theme.Heading, Theme.Accent), 68, 12, 322, 25);
+            Theme.Place(this, Theme.Label("Bypass Software notification", Theme.Heading, Theme.Accent), 68, 12, 322, 25);
             if (!interactive)
             {
                 message = Theme.Label("", Theme.Body, Theme.Text);

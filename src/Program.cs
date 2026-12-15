@@ -10,14 +10,14 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyTitle("Niilit")]
+[assembly: System.Reflection.AssemblyTitle("Bypass Software")]
 [assembly: System.Reflection.AssemblyDescription("Screen sharing and notification testing")]
-[assembly: System.Reflection.AssemblyProduct("Niilit")]
-[assembly: System.Reflection.AssemblyVersion("1.25.2.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.25.2.0")]
+[assembly: System.Reflection.AssemblyProduct("Bypass Software")]
+[assembly: System.Reflection.AssemblyVersion("1.26.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.26.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
-namespace Niilit
+namespace BypassSoftware
 {
     internal static class Program
     {
@@ -66,7 +66,7 @@ namespace Niilit
         private readonly CheckBox hotkeyMode = new CheckBox();
         private readonly ChatPicker chatHotkeyPicker = new ChatPicker("Chat alert shortcut");
         private readonly CheckBox keepInTray = new CheckBox();
-        private readonly NotifyIcon tray = new NotifyIcon { Text = "Niilit", Icon = SystemIcons.Application };
+        private readonly NotifyIcon tray = new NotifyIcon { Text = "Bypass Software", Icon = SystemIcons.Application };
         private readonly ContextMenuStrip trayMenu = new ContextMenuStrip();
         private readonly TextBox alertMessage = new TextBox();
         private readonly Timer displayTimer = new Timer { Interval = 100 };
@@ -74,7 +74,7 @@ namespace Niilit
         private readonly Random notificationDelay = new Random();
         private readonly Stopwatch hotkeyClock = Stopwatch.StartNew();
         private readonly string recordingsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "recordings");
-        private readonly ActivityLog log = new ActivityLog(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs", "niilit.log"));
+        private readonly ActivityLog log = new ActivityLog(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs", "bypass-software.log"));
         private readonly WindowsAlerts windows = new WindowsAlerts();
         private ShareSession session;
         private Frame shown;
@@ -93,9 +93,9 @@ namespace Niilit
 
         public MainWindow()
         {
-            log.Write("Niilit started.");
+            log.Write("Bypass Software started.");
             lastRecording = FindLastRecording();
-            Text = "Niilit";
+            Text = "Bypass Software";
             ClientSize = new Size(1040, 708);
             MinimumSize = new Size(854, 725);
             StartPosition = FormStartPosition.CenterScreen;
@@ -136,9 +136,9 @@ namespace Niilit
             notifications.Click += (sender, args) => ToggleNotifications();
             toggleAlert.Click += (sender, args) => ToggleAlert("button");
             openLog.Click += (sender, args) => OpenPath(log.Path);
-            trayMenu.Items.Add("Open Niilit", null, (sender, args) => RestoreFromTray());
+            trayMenu.Items.Add("Open Bypass Software", null, (sender, args) => RestoreFromTray());
             trayMenu.Items.Add("Open chat alert", null, (sender, args) => OpenChatGpt(true));
-            trayMenu.Items.Add("Exit Niilit", null, (sender, args) => { exitFromTray = true; Close(); });
+            trayMenu.Items.Add("Exit Bypass Software", null, (sender, args) => { exitFromTray = true; Close(); });
             tray.ContextMenuStrip = trayMenu;
             tray.DoubleClick += (sender, args) => RestoreFromTray();
             VisibleChanged += (sender, args) => { if (Visible) tray.Visible = false; };
@@ -163,7 +163,7 @@ namespace Niilit
             var header = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
             var mark = new AppMark { Location = new Point(0, 5), Size = new Size(44, 44) };
             Theme.Place(header, mark);
-            Theme.Place(header, Theme.Label("Niilit", Theme.Title, Theme.Text), 55, 0, 220, 34);
+            Theme.Place(header, Theme.Label("Bypass Software", Theme.Title, Theme.Text), 55, 0, 280, 34);
             Theme.Place(header, Theme.Label("Screen sharing and notification testing", Theme.Small, Theme.Muted), 56, 36, 320, 19);
             shareState.AutoSize = false;
             shareState.BackColor = Theme.Secondary;
@@ -200,7 +200,7 @@ namespace Niilit
                 if (quick) chat.PresentChatAlert();
                 else chat.PresentChat();
             }
-            catch (Exception) { MessageBox.Show(this, "Niilit couldn't open the ChatGPT account settings.", "ChatGPT", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            catch (Exception) { MessageBox.Show(this, "Bypass Software couldn't open the ChatGPT account settings.", "ChatGPT", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         }
 
         private Rectangle ChatCaptureArea()
@@ -229,7 +229,7 @@ namespace Niilit
                 int length = Char.IsHighSurrogate(text[198]) ? 198 : 199;
                 text = text.Substring(0, length).TrimEnd() + "…";
             }
-            bool accepted = windows.Send(Handle, text, "Niilit · ChatGPT");
+            bool accepted = windows.Send(Handle, text, "Bypass Software · ChatGPT");
             log.Write(accepted ? "ChatGPT reply notification accepted by Windows." : "Windows did not accept the ChatGPT reply notification.");
             return accepted;
         }
@@ -327,7 +327,7 @@ namespace Niilit
             Theme.StyleCard(card);
             Theme.Place(card, Theme.Label("Notifications", Theme.Heading, Theme.Text), 16, 12, 185, 26);
             var quickChat = Theme.Button("Chat alert");
-            quickChat.AccessibleDescription = "Open a Niilit notification with a text field and display capture for the current ChatGPT conversation.";
+            quickChat.AccessibleDescription = "Open a Bypass Software notification with a text field and display capture for the current ChatGPT conversation.";
             quickChat.Click += (sender, args) => OpenChatGpt(true);
             Theme.Place(card, quickChat, 215, 11, 107, 28);
             popupMode.Text = "Show popup above other apps";
@@ -338,11 +338,11 @@ namespace Niilit
             hotkeyMode.Text = "Alert " + NotificationShortcut;
             hotkeyMode.Checked = true;
             hotkeyMode.ForeColor = Theme.Text;
-            hotkeyMode.AccessibleDescription = "Send an alert while Niilit is open, even when another app is focused.";
+            hotkeyMode.AccessibleDescription = "Send an alert while Bypass Software is open, even when another app is focused.";
             Theme.Place(card, hotkeyMode, 16, 67, 147, 23);
             chatHotkeyPicker.AddRange(new[] { "Chat F9", "Chat Ctrl+Shift+O", "Chat shortcut off" });
             chatHotkeyPicker.SelectedIndex = (int)ChatHotkeyChoice.F9;
-            chatHotkeyPicker.AccessibleDescription = "Choose the key that shows or hides the Chat alert while Niilit runs.";
+            chatHotkeyPicker.AccessibleDescription = "Choose the key that shows or hides the Chat alert while Bypass Software runs.";
             Theme.Place(card, chatHotkeyPicker, 171, 66, 151, 26);
             Theme.Place(card, Theme.Label("Alert message (optional)", Theme.SmallBold, Theme.Muted), 16, 94, 306, 19);
             alertMessage.AccessibleName = "Alert message";
@@ -362,7 +362,7 @@ namespace Niilit
             Theme.Place(card, notificationState, 16, 198, 306, 21);
             keepInTray.Text = "Keep running in tray when closed";
             keepInTray.ForeColor = Theme.Text;
-            keepInTray.AccessibleDescription = "Closing the dashboard hides it. Use Exit Niilit from the tray to quit.";
+            keepInTray.AccessibleDescription = "Closing the dashboard hides it. Use Exit Bypass Software from the tray to quit.";
             Theme.Place(card, keepInTray, 16, 224, 306, 22);
             return card;
         }
@@ -615,7 +615,7 @@ namespace Niilit
                     popup.VisibleChanged += (sender, args) => UpdateAlertButton();
                 }
                 bool opened = popup.Present(message, chat == null ? Rectangle.Empty : chat.ChatAlertBounds);
-                log.Write(opened ? "SUCCESS — " + logEntry + " displayed a Niilit popup." : "FAILED — " + logEntry + " popup was not visible.");
+                log.Write(opened ? "SUCCESS — " + logEntry + " displayed a Bypass Software popup." : "FAILED — " + logEntry + " popup was not visible.");
                 notificationState.Text = alert + (opened ? " shown at the top right" : " popup was not visible");
             }
             else
@@ -779,8 +779,8 @@ namespace Niilit
             else if (popup != null) popup.Dismiss();
             UpdateAlertButton();
             if (!notificationTimer.Enabled) return;
-            notificationState.Text = popupMode.Checked ? "On   ·   Niilit popups" : "On   ·   Windows notifications";
-            log.Write(popupMode.Checked ? "Switched to Niilit popups." : "Switched to Windows notifications.");
+            notificationState.Text = popupMode.Checked ? "On   ·   Bypass Software popups" : "On   ·   Windows notifications";
+            log.Write(popupMode.Checked ? "Switched to Bypass Software popups." : "Switched to Windows notifications.");
         }
 
         private void StopNotifications()
@@ -799,7 +799,8 @@ namespace Niilit
         {
             try
             {
-                return Directory.Exists(recordingsPath) ? Directory.EnumerateFiles(recordingsPath, "Niilit-*.avi")
+                return Directory.Exists(recordingsPath) ? new[] { ScreenRecording.FilePrefix + "*.avi", "Niilit-*.avi" }
+                    .SelectMany(pattern => Directory.EnumerateFiles(recordingsPath, pattern))
                     .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault() : null;
             }
             catch (IOException) { return null; }
@@ -822,7 +823,7 @@ namespace Niilit
             try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
             catch (Win32Exception error)
             {
-                MessageBox.Show(this, error.Message, "Niilit", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, error.Message, "Bypass Software", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
 
@@ -881,7 +882,7 @@ namespace Niilit
                 tray.Visible = false;
                 tray.Dispose();
                 trayMenu.Dispose();
-                log.Write("Niilit closed.");
+                log.Write("Bypass Software closed.");
                 log.Dispose();
             }
             base.Dispose(disposing);

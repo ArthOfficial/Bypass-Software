@@ -1,4 +1,5 @@
 /.niilit-build/
+/.bypass-build/
 /logs/
 /recordings/
 /niilit-popup.png

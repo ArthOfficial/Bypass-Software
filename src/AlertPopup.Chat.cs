@@ -7,7 +7,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-namespace Niilit
+namespace BypassSoftware
 {
     internal sealed partial class AlertPopup
     {

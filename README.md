@@ -4,13 +4,15 @@ Bypass Software is a portable Windows app for screen sharing, local recording an
 
 ## Download
 
-Download [Bypass-Software-Portable-x64.zip](https://github.com/ArthOfficial/Bypass-Software/releases/latest/download/Bypass-Software-Portable-x64.zip) and extract the entire ZIP. Open `Bypass-Software.exe` with `codex.exe` beside it. The app starts the bundled Codex runtime for chat, so a separate CLI installation is unnecessary. The bundle runs on 64-bit Windows with .NET Framework 4.8.
+1. Download [Bypass-Software.exe](https://github.com/ArthOfficial/Bypass-Software/releases/latest/download/Bypass-Software.exe).
+2. For chat, download [codex.exe](https://github.com/ArthOfficial/Bypass-Software/releases/latest/download/codex.exe) to the same folder.
+3. Open `Bypass-Software.exe`. The app starts the adjacent Codex runtime when you use chat.
 
-The [standalone executable](https://github.com/ArthOfficial/Bypass-Software/releases/latest/download/Bypass-Software.exe) is available for people who already have a compatible Codex runtime or only want the screen and notification tools.
+These downloads are for 64-bit Windows with .NET Framework 4.8. Screen sharing, recording, and notifications work with the app executable alone.
 
 ## Run from a USB drive
 
-1. Copy the extracted folder to your USB drive. Run the app and approve **Portable storage** to save data in that folder. If Windows treats the drive as fixed storage, run `.\Bypass-Software.exe --portable` in PowerShell to open the prompt. The GitHub build uses standard Windows user permissions.
+1. Put the executables in the same folder on your USB drive. Run the app and approve **Portable storage** to save data in that folder. If Windows treats the drive as fixed storage, run `.\Bypass-Software.exe --portable` in PowerShell to open the prompt. The GitHub build uses standard Windows user permissions.
 2. Open **Chat alert** and sign in through your browser with your own ChatGPT account. Your plan's usage limits apply. Screen sharing, recording, and notifications work without an AI account.
 3. Close the app before ejecting the drive. Use the **same folder** on the next trusted PC to reuse your saved preferences and eligible sign-ins. OpenAI may ask you to sign in again if a session expires or is revoked.
 
@@ -25,4 +27,4 @@ Portable sign-ins live in the folder's `data` directory. They are separate from 
 
 ## Build
 
-Run `.\build.ps1` in PowerShell to build the executable from source. The portable ZIP contains the app, the OpenAI Codex runtime, setup instructions, and the runtime's license notices. Each user signs in separately. Account files, logs, and recordings stay in the folder or Windows profile selected during setup.
+Run `.\build.ps1` in PowerShell to build the app from source. GitHub Releases includes the OpenAI-signed runtime and its [license](https://github.com/ArthOfficial/Bypass-Software/releases/latest/download/Codex-LICENSE.txt) and [notices](https://github.com/ArthOfficial/Bypass-Software/releases/latest/download/Codex-NOTICE.txt). Each user signs in separately. Account files, logs, and recordings stay in the folder or Windows profile selected during setup.

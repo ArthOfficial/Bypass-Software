@@ -12,7 +12,7 @@ Enable **Keep running in tray when closed** to keep shortcuts and active alerts 
 
 ## Chat alert
 
-Press **F9** or click **Chat alert** to show or hide the alert. In **Notifications**, use the Chat shortcut menu to choose **Chat Ctrl+Shift+O**, return to **Chat F9**, or turn the shortcut off for the session. The alert stays pinned above regular desktop windows while it is open.
+Press **F9** to show or hide the alert. You can also open it with **Chat alert** in the dashboard. In **Notifications**, use the Chat shortcut menu to choose **Chat Ctrl+Shift+O**, return to **Chat F9**, or turn the shortcut off for the session. The alert stays pinned above regular desktop windows while it is open.
 
 If the message box loses focus, click **Message · Click to type**. Select a display and click **Capture** for each screenshot you want to attach, or paste an image with **Ctrl+V**. With an image-capable model selected, **Send** submits all draft images together, even with a blank message box. Each sent message keeps clickable thumbnails for its images in the conversation. Later requests exclude the sent images. Use the gear beside **Send** to edit system instructions.
 

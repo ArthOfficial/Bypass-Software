@@ -44,12 +44,15 @@ namespace Niilit
         private readonly ChatTranscript transcript = new ChatTranscript();
         private readonly List<ChatMessage> history = new List<ChatMessage>();
         private readonly List<ChatImage> attachments = new List<ChatImage>();
+        private readonly Dictionary<string, string> resetAttempts = new Dictionary<string, string>();
         private readonly Action<string> trace;
         private CancellationTokenSource pending;
         private bool signingIn;
         private bool needsSignIn;
         private bool signInFailed;
         private CodexAccess.Account codexAccount;
+        private int? fiveHourRemaining;
+        private int availableResets;
         private ChatGptPlan.SignInStage signInStage;
         private string instructions;
         private bool notifyReplies;
@@ -93,6 +96,7 @@ namespace Niilit
                     if (codexProfileId == picked.ClientId) return;
                     codexProfileId = picked.ClientId;
                     codex = this.openCodexProfile(codexProfileId);
+                    codexAccount = null;
                     ChatPreferences.ActiveCodexProfile = codexProfileId;
                     await LoadAccount(cancellation);
                     return;
@@ -118,7 +122,7 @@ namespace Niilit
                 {
                     await codex.SignOut(cancellation);
                     codexAccount = null;
-                    quota.Text = "";
+                    SetCodexUsage(null);
                 }
                 else revoked = await plan.SignOut(cancellation);
                 cancellation.ThrowIfCancellationRequested();
@@ -213,7 +217,8 @@ namespace Niilit
                     () => PresentChat(true),
                     display => Run(token => CaptureAlertDisplay(display, token)),
                     photo => PreviewImage(photo, chatAlert, new Size(650, 420)),
-                    () => OpenSettings(chatAlert));
+                    () => OpenSettings(chatAlert),
+                    ConfirmCodexReset);
                 chatAlert.FormClosing += (sender, args) =>
                 {
                     if (args.CloseReason != CloseReason.UserClosing) return;
@@ -250,13 +255,50 @@ namespace Niilit
                 current = pending != null ? (sending ? "Waiting for ChatGPT…" : "Updating account…") :
                     canSend ? "Enter to send · Ctrl+V to paste an image" : "Open Accounts to connect and choose a model.";
             chatAlert.SetChatState(context, current, canSend, pending != null, sending);
+            bool showUsage = UsingCodex && Connected && !needsSignIn;
+            chatAlert.SetUsage(showUsage ? fiveHourRemaining : null, showUsage ? availableResets : 0);
+        }
+
+        private void SetCodexUsage(CodexAccess.UsageSnapshot usage)
+        {
+            fiveHourRemaining = usage == null ? null : usage.FiveHourRemaining;
+            availableResets = usage == null ? 0 : usage.AvailableResets;
+            quota.Text = usage == null ? "" : FormatPlan(codexAccount) + "  ·  " + usage.Summary;
+            RefreshChatAlert();
+        }
+
+        private void ConfirmCodexReset()
+        {
+            if (pending != null || !UsingCodex || !Connected || needsSignIn || availableResets == 0) return;
+            string email = codexAccount.Email;
+            string profile = codexProfileId + ":" + email;
+            string attemptKey;
+            bool retry = resetAttempts.TryGetValue(profile, out attemptKey);
+            string confirmation = retry ? "Retry the pending reset for the active Codex account?" :
+                "Use one banked reset for the active Codex account? OpenAI will apply it to eligible usage limits.";
+            if (MessageBox.Show(chatAlert, confirmation, "Codex usage reset", MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            if (!retry) resetAttempts[profile] = attemptKey = Guid.NewGuid().ToString();
+            Run(async cancellation =>
+            {
+                status.Text = "Checking the Codex reset…";
+                var result = await codex.RedeemReset(email, attemptKey, cancellation);
+                string outcome = result.Item1;
+                if (outcome != "reset" && outcome != "alreadyRedeemed" && outcome != "nothingToReset" && outcome != "noCredit")
+                    throw new InvalidOperationException("Codex could not confirm the reset. Try again to check the same reset.");
+                resetAttempts.Remove(profile);
+                if (IsDisposed) return;
+                SetCodexUsage(result.Item2);
+                status.Text = outcome == "reset" || outcome == "alreadyRedeemed" ? "Codex reset applied." :
+                    outcome == "nothingToReset" ? "Codex says no usage window is eligible for a reset yet." : "No banked reset is available.";
+            });
         }
 
         private async Task LoadAccount(CancellationToken cancellation)
         {
             needsSignIn = false;
             signInFailed = false;
-            quota.Text = "";
+            SetCodexUsage(null);
             models.Clear();
             status.Text = "";
             ClearChat();
@@ -305,7 +347,7 @@ namespace Niilit
             else
             {
                 models.Clear();
-                quota.Text = "";
+                SetCodexUsage(null);
                 SetAccountPanel(true);
                 SetConnectionNotice(AccountHelp(), Theme.Muted, false);
             }
@@ -379,7 +421,7 @@ namespace Niilit
                 if (IsDisposed || cancellation.IsCancellationRequested) return;
                 needsSignIn = false;
                 models.Clear();
-                quota.Text = "";
+                SetCodexUsage(null);
                 ClearChat();
                 status.Text = "";
                 SetConnectionNotice(Connected ? "Account connected." : "Account verified. Allow plan usage to load your models.", Theme.Accent);
@@ -614,7 +656,11 @@ namespace Niilit
                     Action<string> onDelta = delta => { rendered.Append(delta); changed = true; };
                     update.Start();
                     string reply = UsingCodex
-                        ? await codex.SendChat(model.Slug, instructions, conversation, onDelta, deadline.Token)
+                        ? await codex.SendChat(model.Slug, instructions, conversation, onDelta, remaining =>
+                        {
+                            fiveHourRemaining = remaining;
+                            RefreshChatAlert();
+                        }, deadline.Token)
                         : await plan.SendChat(model.Slug, instructions, conversation, onDelta, deadline.Token);
                     deadline.Token.ThrowIfCancellationRequested();
                     update.Stop();
@@ -679,7 +725,7 @@ namespace Niilit
                     {
                         needsSignIn = true;
                         if (UsingCodex) codexAccount = null;
-                        quota.Text = "";
+                        SetCodexUsage(null);
                         models.Clear();
                         ShowAccounts();
                         SetAccountPanel(true);
@@ -699,6 +745,7 @@ namespace Niilit
         private async Task LoadModels(CancellationToken cancellation)
         {
             var previous = models.SelectedItem as ChatGptPlan.Model;
+            SetCodexUsage(null);
             models.Clear();
             quota.Text = UsingCodex ? "Loading Codex usage…" : "";
             SetConnectionNotice("Connected. Loading the models available to this account…", Theme.Accent, false);
@@ -717,7 +764,7 @@ namespace Niilit
                         codexAccount = catalog.Account;
                         ShowAccounts();
                         available = catalog.Models;
-                        quota.Text = FormatPlan(codexAccount) + "  ·  " + catalog.Usage;
+                        SetCodexUsage(catalog.Usage);
                     }
                     else available = await plan.GetModels(deadline.Token);
                 }

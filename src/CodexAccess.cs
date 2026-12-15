@@ -105,20 +105,57 @@ namespace Niilit
                     cursor = Text(page, "nextCursor");
                 } while (cursor.Length > 0 && seenCursors.Add(cursor));
 
-                string usage = "Usage unavailable. Check Manage usage.";
-                try
-                {
-                    using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(token))
-                    {
-                        deadline.CancelAfter(TimeSpan.FromSeconds(6));
-                        var limits = await rpc.Call("account/rateLimits/read", null, deadline.Token);
-                        usage = FormatUsage(Object(limits, "rateLimits"));
-                    }
-                }
-                catch (InvalidOperationException) { }
-                catch (OperationCanceledException) { token.ThrowIfCancellationRequested(); }
-                return new Catalog(account, models.ToArray(), usage);
+                return new Catalog(account, models.ToArray(), await ReadUsage(rpc, token));
             }
+        }
+
+        private static async Task<UsageSnapshot> ReadUsage(Connection rpc, CancellationToken token)
+        {
+            Dictionary<string, object> result = null;
+            try
+            {
+                using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(token))
+                {
+                    deadline.CancelAfter(TimeSpan.FromSeconds(6));
+                    result = await rpc.Call("account/rateLimits/read", null, deadline.Token);
+                }
+            }
+            catch (InvalidOperationException) { }
+            catch (OperationCanceledException) { token.ThrowIfCancellationRequested(); }
+            var limits = Object(Object(result, "rateLimitsByLimitId"), "codex") ?? Object(result, "rateLimits");
+            int available;
+            Int32.TryParse(Text(Object(result, "rateLimitResetCredits"), "availableCount"), out available);
+            return new UsageSnapshot(FormatUsage(limits), FiveHourRemaining(limits), Math.Max(0, available));
+        }
+
+        public async Task<Tuple<string, UsageSnapshot>> RedeemReset(string expectedEmail, string attemptKey, CancellationToken token)
+        {
+            using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(token))
+            {
+                deadline.CancelAfter(TimeSpan.FromSeconds(30));
+                using (var rpc = await Open(deadline.Token))
+                {
+                    var account = await ReadAccount(rpc, deadline.Token);
+                    if (account == null || String.IsNullOrEmpty(expectedEmail) ||
+                        !String.Equals(account.Email, expectedEmail, StringComparison.OrdinalIgnoreCase))
+                        throw new ChatGptPlan.ReconnectRequired();
+                    var response = await rpc.Call("account/rateLimitResetCredit/consume",
+                        new { idempotencyKey = attemptKey }, deadline.Token);
+                    return Tuple.Create(Text(response, "outcome"), await ReadUsage(rpc, deadline.Token));
+                }
+            }
+        }
+
+        private static int? FiveHourRemaining(Dictionary<string, object> limits)
+        {
+            foreach (var window in new[] { Object(limits, "primary"), Object(limits, "secondary") })
+            {
+                int minutes, used;
+                if (Int32.TryParse(Text(window, "windowDurationMins"), out minutes) && minutes == 300 &&
+                    Int32.TryParse(Text(window, "usedPercent"), out used))
+                    return 100 - Math.Max(0, Math.Min(100, used));
+            }
+            return null;
         }
 
         private static string FormatUsage(Dictionary<string, object> limits)
@@ -139,7 +176,7 @@ namespace Niilit
         }
 
         public async Task<string> SendChat(string model, string instructions, ChatMessage[] conversation,
-            Action<string> progress, CancellationToken token)
+            Action<string> progress, Action<int> updateFiveHour, CancellationToken token)
         {
             using (var rpc = await Open(token))
             {
@@ -169,6 +206,12 @@ namespace Niilit
                     var message = await rpc.ReadEvent(token);
                     string method = Text(message, "method");
                     var fields = Object(message, "params");
+                    if (method == "account/rateLimits/updated")
+                    {
+                        var remaining = FiveHourRemaining(Object(fields, "rateLimits"));
+                        if (remaining.HasValue) updateFiveHour(remaining.Value);
+                        continue;
+                    }
                     if (Text(fields, "threadId") != threadId) continue;
                     if (method == "item/agentMessage/delta" && Text(fields, "turnId") == turnId)
                     {
@@ -287,9 +330,19 @@ namespace Niilit
         {
             public readonly Account Account;
             public readonly ChatGptPlan.Model[] Models;
-            public readonly string Usage;
-            public Catalog(Account account, ChatGptPlan.Model[] models, string usage)
+            public readonly UsageSnapshot Usage;
+            public Catalog(Account account, ChatGptPlan.Model[] models, UsageSnapshot usage)
             { Account = account; Models = models; Usage = usage; }
+        }
+
+        internal sealed class UsageSnapshot
+        {
+            public readonly string Summary;
+            public readonly int? FiveHourRemaining;
+            public readonly int AvailableResets;
+
+            public UsageSnapshot(string summary, int? fiveHourRemaining, int availableResets)
+            { Summary = summary; FiveHourRemaining = fiveHourRemaining; AvailableResets = availableResets; }
         }
 
         private sealed class Connection : IDisposable

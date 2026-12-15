@@ -14,18 +14,20 @@ namespace Niilit
         private Label chatContext, chatStatus;
         private ChatPicker displays;
         private TextBox chatLog, prompt;
-        private Button capture, send, previewAttachment, removeAttachment;
-        private Panel attachmentTile;
+        private Button capture, send, viewRecentAttachment;
+        private Panel chatFooter;
+        private FlowLayoutPanel draftImages;
+        private readonly List<ChatImage> attachments = new List<ChatImage>();
         private readonly Action<ChatImage> preview;
         private bool ready, busy, responding, focusComposerOnActivate;
         private int replyStart;
-        private ChatImage attachment, recentAttachment, visibleAttachment;
+        private ChatImage recentAttachment;
 
-        public AlertPopup(Action<string, ChatImage> submit, Action stop, Action openAccounts,
+        public AlertPopup(Action<string, ChatImage[]> submit, Action stop, Action openAccounts,
             Action<DisplayChoice> captureDisplay, Action<ChatImage> preview, Action openSettings) : this(true)
         {
             this.preview = preview;
-            ClientSize = new Size(410, 409);
+            ClientSize = new Size(410, 386);
             KeyPreview = true;
             chatContext = Theme.Label("", Theme.Small, Theme.Muted);
             chatContext.AutoEllipsis = true;
@@ -49,26 +51,32 @@ namespace Niilit
             prompt.LostFocus += (sender, args) => promptLabel.Text = "Message · Click to type";
             Theme.Place(this, promptLabel, 16, 239, 378, 21);
             Theme.Place(this, prompt, 16, 266, 378, 45);
+            draftImages = new FlowLayoutPanel
+            {
+                AutoScroll = true, WrapContents = false, Visible = false, AccessibleName = "Draft image attachments"
+            };
+            Theme.Place(this, draftImages, 16, 319, 378, 74);
+            chatFooter = new Panel();
+            Theme.Place(this, chatFooter, 16, 319, 378, 59);
             var accounts = Theme.Button("Accounts");
-            Theme.Place(this, accounts, 16, 319, 84, 30);
-            attachmentTile = new Panel { TabStop = false };
-            Theme.Place(this, attachmentTile, 111, 319, 104, 55);
-            removeAttachment = Theme.Button("×");
-            removeAttachment.AccessibleName = "Remove draft attachment";
-            Theme.Place(this, removeAttachment, 221, 319, 26, 30);
+            Theme.Place(chatFooter, accounts, 0, 0, 84, 30);
+            viewRecentAttachment = Theme.Button("Last image");
+            viewRecentAttachment.AccessibleName = "Preview the last sent image";
+            viewRecentAttachment.Visible = false;
+            Theme.Place(chatFooter, viewRecentAttachment, 92, 0, 92, 30);
             var settings = ChatGptDialog.IconButton("\uE713", "System instructions");
-            Theme.Place(this, settings, 276, 319, 30, 30);
+            Theme.Place(chatFooter, settings, 260, 0, 30, 30);
             send = Theme.Button("Send", true);
-            Theme.Place(this, send, 314, 319, 80, 30);
+            Theme.Place(chatFooter, send, 298, 0, 80, 30);
             chatStatus = Theme.Label("", Theme.Small, Theme.Muted);
             chatStatus.AccessibleName = "Notification chat status";
             chatStatus.AutoEllipsis = true;
-            Theme.Place(this, chatStatus, 16, 377, 378, 26);
+            Theme.Place(chatFooter, chatStatus, 0, 33, 378, 26);
 
             Action dispatch = () =>
             {
                 if (responding) stop();
-                else if (send.Enabled) submit(prompt.Text, attachment);
+                else if (send.Enabled) submit(prompt.Text, attachments.ToArray());
             };
             send.Click += (sender, args) => { prompt.Focus(); dispatch(); };
             prompt.TextChanged += (sender, args) => UpdateChatButtons();
@@ -85,7 +93,7 @@ namespace Niilit
                 prompt.Focus();
                 captureDisplay(chosen);
             };
-            removeAttachment.Click += (sender, args) => { SetAttachment(null); prompt.Focus(); };
+            viewRecentAttachment.Click += (sender, args) => ShowAttachmentPreview(recentAttachment);
             settings.Click += (sender, args) => { openSettings(); prompt.Focus(); };
             KeyDown += (sender, args) => { if (args.KeyCode == Keys.Escape) Dismiss(); };
             dismiss.Click += (sender, args) => Dismiss();
@@ -157,16 +165,11 @@ namespace Niilit
             chatLog.Text = String.Join("\r\n\r\n", history.Select(DisplayMessage));
             ScrollChatLog();
             recentAttachment = history.SelectMany(entry => entry.Images).LastOrDefault();
-            UpdateAttachmentPreview();
+            viewRecentAttachment.Visible = recentAttachment != null;
         }
 
         public void BeginChatReply(ChatMessage user)
         {
-            if (user.Images.Length > 0)
-            {
-                recentAttachment = user.Images.Last();
-                UpdateAttachmentPreview();
-            }
             if (chatLog.TextLength > 0) chatLog.AppendText("\r\n\r\n");
             chatLog.AppendText(DisplayMessage(user) + "\r\n\r\nChatGPT\r\n");
             replyStart = chatLog.TextLength;
@@ -198,38 +201,55 @@ namespace Niilit
 
         public void SetDraft(string text) { prompt.Text = text; }
 
-        public void RestoreDraft(string text, ChatImage image)
+        public void RestoreDraft(string text, ChatImage[] images)
         {
             if (!String.IsNullOrWhiteSpace(text))
             {
                 prompt.Text = String.IsNullOrWhiteSpace(prompt.Text) ? text : text.TrimEnd() + "\r\n" + prompt.Text;
                 prompt.SelectionStart = prompt.TextLength;
             }
-            SetAttachment(image);
+            foreach (var image in images) AddAttachment(image);
         }
 
-        public void SetAttachment(ChatImage image)
+        public void AddAttachment(ChatImage image)
         {
-            attachment = image;
-            UpdateAttachmentPreview();
+            var tile = new Panel { Size = new Size(89, 52), Margin = new Padding(0, 0, 8, 0) };
+            Theme.Place(tile, ChatThumbnail.Create(image, ShowAttachmentPreview, 59, 49), 0, 1, 59, 49);
+            var remove = ChatGptDialog.IconButton("\uE711", "Remove " + image.Name);
+            Theme.Place(tile, remove, 62, 1, 24, 24);
+            remove.Click += (sender, args) =>
+            {
+                attachments.Remove(image);
+                tile.Dispose();
+                ArrangeAttachments();
+                prompt.Focus();
+            };
+            attachments.Add(image);
+            draftImages.Controls.Add(tile);
+            ArrangeAttachments();
+            draftImages.ScrollControlIntoView(tile);
+        }
+
+        public void ClearAttachments()
+        {
+            attachments.Clear();
+            while (draftImages.Controls.Count > 0) draftImages.Controls[0].Dispose();
+            ArrangeAttachments();
+        }
+
+        private void ArrangeAttachments()
+        {
+            bool hasImages = attachments.Count > 0;
+            draftImages.Visible = hasImages;
+            chatFooter.Top = hasImages ? draftImages.Bottom : draftImages.Top;
+            ClientSize = new Size(ClientSize.Width, chatFooter.Bottom + (int)Math.Round(8 * DeviceDpi / 96.0));
             UpdateChatButtons();
         }
 
-        private void UpdateAttachmentPreview()
+        private void ShowAttachmentPreview(ChatImage image)
         {
-            var image = attachment ?? recentAttachment;
-            if (ReferenceEquals(visibleAttachment, image)) return;
-            if (previewAttachment != null) previewAttachment.Dispose();
-            visibleAttachment = image;
-            previewAttachment = null;
-            if (image == null) return;
-            previewAttachment = ChatThumbnail.Create(image, photo =>
-            {
-                preview(photo);
-                if (Form.ActiveForm == this) prompt.Focus();
-            }, attachmentTile.Width, attachmentTile.Height);
-            previewAttachment.Dock = DockStyle.Fill;
-            attachmentTile.Controls.Add(previewAttachment);
+            preview(image);
+            if (Form.ActiveForm == this) prompt.Focus();
         }
 
         private bool PasteAttachment()
@@ -267,7 +287,7 @@ namespace Niilit
             if (busy) chatStatus.Text = "Paste an image after the current action finishes.";
             else
             {
-                SetAttachment(ChatImage.Encode("Pasted image", image, true));
+                AddAttachment(ChatImage.Encode("Pasted image", image, true));
                 chatStatus.Text = "Image attached.";
             }
             return true;
@@ -289,10 +309,9 @@ namespace Niilit
         {
             capture.Enabled = !busy && displays.SelectedItem != null;
             displays.Enabled = !busy && displays.ItemCount > 0;
-            removeAttachment.Visible = attachment != null;
-            removeAttachment.Enabled = !busy;
+            draftImages.Enabled = !busy;
             send.Text = responding ? "Stop" : "Send";
-            send.Enabled = responding || (ready && !busy && (attachment != null || !String.IsNullOrWhiteSpace(prompt.Text)));
+            send.Enabled = responding || (ready && !busy && (attachments.Count > 0 || !String.IsNullOrWhiteSpace(prompt.Text)));
         }
 
         private sealed class AttachmentTextBox : TextBox

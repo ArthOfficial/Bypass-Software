@@ -87,29 +87,7 @@ namespace Niilit
             provider.SelectionChangeCommitted += (sender, args) => Run(LoadAccount);
             capture.Click += (sender, args) => Run(CaptureScreen);
             choose.Click += ChooseImage;
-            accounts.SelectionChangeCommitted += (sender, args) => Run(async cancellation =>
-            {
-                var picked = accounts.SelectedItem as AccountOption;
-                if (picked == null) return;
-                if (UsingCodex)
-                {
-                    if (codexProfileId == picked.ClientId) return;
-                    codexProfileId = picked.ClientId;
-                    codex = this.openCodexProfile(codexProfileId);
-                    codexAccount = null;
-                    ChatPreferences.ActiveCodexProfile = codexProfileId;
-                    await LoadAccount(cancellation);
-                    return;
-                }
-                await plan.Select(picked.ClientId, cancellation);
-                needsSignIn = false;
-                signInFailed = false;
-                models.Clear();
-                ClearChat();
-                ShowAccounts();
-                if (plan.Connected) await LoadModels(cancellation);
-                else SetConnectionNotice(AccountHelp(), Theme.Muted, false);
-            });
+            accounts.SelectionChangeCommitted += (sender, args) => SwitchAccount(accounts.SelectedItem as AccountOption);
             connect.Click += (sender, args) => BeginSignIn(false);
             addAccount.Click += (sender, args) => BeginSignIn(true);
             cancelSignIn.Click += (sender, args) => { if (signingIn && pending != null) pending.Cancel(); };
@@ -215,10 +193,12 @@ namespace Niilit
                     },
                     () => { if (sending && pending != null) pending.Cancel(); },
                     () => PresentChat(true),
+                    SwitchAccount,
                     display => Run(token => CaptureAlertDisplay(display, token)),
                     photo => PreviewImage(photo, chatAlert, new Size(650, 420)),
                     () => OpenSettings(chatAlert),
                     ConfirmCodexReset);
+                chatAlert.SetAccounts(accounts.Items, accounts.SelectedIndex);
                 chatAlert.FormClosing += (sender, args) =>
                 {
                     if (args.CloseReason != CloseReason.UserClosing) return;
@@ -247,9 +227,7 @@ namespace Niilit
         {
             if (chatAlert == null || chatAlert.IsDisposed) return;
             bool canSend = CanSendMessage;
-            string active = accounts.SelectedItem == null ? (UsingCodex ? "Codex account" : "Direct plan access") :
-                accounts.SelectedItem.ToString();
-            string context = canSend ? models.SelectedItem + "  ·  " + active : active;
+            string context = canSend ? models.SelectedItem.ToString() : UsingCodex ? "Codex account" : "Direct plan access";
             string current = status.Text;
             if (String.IsNullOrEmpty(current))
                 current = pending != null ? (sending ? "Waiting for ChatGPT…" : "Updating account…") :
@@ -265,6 +243,40 @@ namespace Niilit
             availableResets = usage == null ? 0 : usage.AvailableResets;
             quota.Text = usage == null ? "" : FormatPlan(codexAccount) + "  ·  " + usage.Summary;
             RefreshChatAlert();
+        }
+
+        private void SwitchAccount(AccountOption picked)
+        {
+            if (picked == null || picked.ClientId == (UsingCodex ? codexProfileId : plan.ActiveClientId)) return;
+            Run(async cancellation =>
+            {
+                try
+                {
+                    if (UsingCodex)
+                    {
+                        var selected = this.openCodexProfile(picked.ClientId);
+                        ChatPreferences.ActiveCodexProfile = picked.ClientId;
+                        codexProfileId = picked.ClientId;
+                        codex = selected;
+                        codexAccount = null;
+                        await LoadAccount(cancellation);
+                        return;
+                    }
+                    await plan.Select(picked.ClientId, cancellation);
+                    needsSignIn = false;
+                    signInFailed = false;
+                    models.Clear();
+                    ClearChat();
+                    ShowAccounts();
+                    if (plan.Connected) await LoadModels(cancellation);
+                    else SetConnectionNotice(AccountHelp(), Theme.Muted, false);
+                }
+                catch
+                {
+                    if (!IsDisposed) ShowAccounts();
+                    throw;
+                }
+            });
         }
 
         private void ConfirmCodexReset()
@@ -485,10 +497,9 @@ namespace Niilit
                 foreach (var profile in profiles.OrderBy(item => item.Key.Length > 0).ThenBy(item => item.Value, StringComparer.CurrentCultureIgnoreCase))
                 {
                     number++;
-                    string label = "Account " + number;
-                    if (!Sharing && !String.IsNullOrEmpty(profile.Value)) label += "  ·  " + profile.Value;
-                    if (profile.Key == codexProfileId && codexAccount == null) label += " (signed out)";
-                    int index = accounts.Add(new AccountOption(profile.Key, label));
+                    string email = Sharing ? "" : profile.Value;
+                    string state = profile.Key == codexProfileId && codexAccount == null ? " (signed out)" : "";
+                    int index = accounts.Add(new AccountOption(profile.Key, number, email, state));
                     if (profile.Key == codexProfileId) accounts.SelectedIndex = index;
                 }
                 if (codexAccount == null) accountIdentity.Text = "No Codex account connected";
@@ -497,16 +508,20 @@ namespace Niilit
                     string label = FormatPlan(codexAccount);
                     accountIdentity.Text = Sharing || String.IsNullOrEmpty(codexAccount.Email) ? label : label + "  ·  " + codexAccount.Email;
                 }
-                return;
             }
-            for (int i = 0; i < plan.Accounts.Length; i++)
+            else
             {
-                var profile = plan.Accounts[i];
-                var option = new AccountOption(profile, i + 1, Sharing);
-                int index = accounts.Add(option);
-                if (option.ClientId == plan.ActiveClientId) accounts.SelectedIndex = index;
+                for (int i = 0; i < plan.Accounts.Length; i++)
+                {
+                    var profile = plan.Accounts[i];
+                    string email = Sharing ? "" : profile.Email;
+                    string state = profile.SignedIn ? "" : String.IsNullOrEmpty(profile.Subject) ? " (finish setup)" : " (signed out)";
+                    int index = accounts.Add(new AccountOption(profile.ClientId, i + 1, email, state));
+                    if (profile.ClientId == plan.ActiveClientId) accounts.SelectedIndex = index;
+                }
+                accountIdentity.Text = accounts.SelectedItem == null ? "No saved account" : accounts.SelectedItem.ToString();
             }
-            accountIdentity.Text = accounts.SelectedItem == null ? "No saved account" : accounts.SelectedItem.ToString();
+            if (chatAlert != null && !chatAlert.IsDisposed) chatAlert.SetAccounts(accounts.Items, accounts.SelectedIndex);
         }
 
         private bool Sharing { get { return session != null && session.EndReason == null; } }
@@ -846,16 +861,17 @@ namespace Niilit
             }
         }
 
-        private sealed class AccountOption
+        internal sealed class AccountOption
         {
             public readonly string ClientId;
+            public readonly string AlertLabel;
             private readonly string label;
-            public AccountOption(string id, string label) { ClientId = id; this.label = label; }
-            public AccountOption(ChatGptPlan.Profile profile, int number, bool hideEmail)
+            public AccountOption(string id, int number, string email, string state)
             {
-                ClientId = profile.ClientId;
-                label = "Account " + number + (hideEmail || String.IsNullOrEmpty(profile.Email) ? "" : " · " + profile.Email) +
-                    (profile.SignedIn ? "" : String.IsNullOrEmpty(profile.Subject) ? " (finish setup)" : " (signed out)");
+                ClientId = id;
+                string account = "Account " + number;
+                label = account + (String.IsNullOrEmpty(email) ? "" : " · " + email) + state;
+                AlertLabel = (String.IsNullOrEmpty(email) ? account : email) + state;
             }
             public override string ToString() { return label; }
         }

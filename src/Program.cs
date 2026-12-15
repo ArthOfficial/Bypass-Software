@@ -13,8 +13,8 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyTitle("Bypass Software")]
 [assembly: System.Reflection.AssemblyDescription("Screen sharing and notification testing")]
 [assembly: System.Reflection.AssemblyProduct("Bypass Software")]
-[assembly: System.Reflection.AssemblyVersion("1.26.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.26.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.26.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.26.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace BypassSoftware
@@ -22,10 +22,11 @@ namespace BypassSoftware
     internal static class Program
     {
         [STAThread]
-        private static void Main()
+        private static void Main(string[] args)
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            AppPaths.Initialize(args);
             Application.Run(new MainWindow());
         }
     }
@@ -73,14 +74,16 @@ namespace BypassSoftware
         private readonly Timer notificationTimer = new Timer();
         private readonly Random notificationDelay = new Random();
         private readonly Stopwatch hotkeyClock = Stopwatch.StartNew();
-        private readonly string recordingsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "recordings");
-        private readonly ActivityLog log = new ActivityLog(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs", "bypass-software.log"));
+        private readonly string recordingsPath = AppPaths.RecordingsDirectory;
+        private readonly ActivityLog log = new ActivityLog(Path.Combine(AppPaths.LogsDirectory, "bypass-software.log"));
         private readonly WindowsAlerts windows = new WindowsAlerts();
         private ShareSession session;
         private Frame shown;
         private ScreenRecording recording;
         private AlertPopup popup;
         private ChatGptDialog chat;
+        private FloatingEyeButton eyeButton;
+        private ToolStripMenuItem trayEyeToggle;
         private string lastRecording;
         private int notificationCount;
         private IntPtr hotkeyWindow;
@@ -93,7 +96,7 @@ namespace BypassSoftware
 
         public MainWindow()
         {
-            log.Write("Bypass Software started.");
+            log.Write(AppPaths.IsPortable ? "Bypass Software started with portable storage." : "Bypass Software started.");
             lastRecording = FindLastRecording();
             Text = "Bypass Software";
             ClientSize = new Size(1040, 708);
@@ -138,6 +141,8 @@ namespace BypassSoftware
             openLog.Click += (sender, args) => OpenPath(log.Path);
             trayMenu.Items.Add("Open Bypass Software", null, (sender, args) => RestoreFromTray());
             trayMenu.Items.Add("Open chat alert", null, (sender, args) => OpenChatGpt(true));
+            trayEyeToggle = new ToolStripMenuItem("Hide eye button", null, (sender, args) => ToggleEyeButtonVisibility());
+            trayMenu.Items.Add(trayEyeToggle);
             trayMenu.Items.Add("Exit Bypass Software", null, (sender, args) => { exitFromTray = true; Close(); });
             tray.ContextMenuStrip = trayMenu;
             tray.DoubleClick += (sender, args) => RestoreFromTray();
@@ -163,7 +168,7 @@ namespace BypassSoftware
             var header = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
             var mark = new AppMark { Location = new Point(0, 5), Size = new Size(44, 44) };
             Theme.Place(header, mark);
-            Theme.Place(header, Theme.Label("Bypass Software", Theme.Title, Theme.Text), 55, 0, 280, 34);
+            Theme.Place(header, Theme.Label("Bypass Software", Theme.Title, Theme.Text), 55, 0, 220, 34);
             Theme.Place(header, Theme.Label("Screen sharing and notification testing", Theme.Small, Theme.Muted), 56, 36, 320, 19);
             shareState.AutoSize = false;
             shareState.BackColor = Theme.Secondary;
@@ -189,6 +194,7 @@ namespace BypassSoftware
                 {
                     chat = new ChatGptDialog(session, ChatCaptureArea(), ShowChatGptReply, message => log.Write("ChatGPT: " + message));
                     chat.Owner = this;
+                    chat.ChatAlertStateChanged += (sender, args) => UpdateEyeButtonState();
                     chat.FormClosing += (sender, args) =>
                     {
                         if (disposing || args.CloseReason != CloseReason.UserClosing) return;
@@ -199,6 +205,7 @@ namespace BypassSoftware
                 chat.UpdateCaptureContext(session, ChatCaptureArea(), !quick);
                 if (quick) chat.PresentChatAlert();
                 else chat.PresentChat();
+                UpdateEyeButtonState();
             }
             catch (Exception) { MessageBox.Show(this, "Bypass Software couldn't open the ChatGPT account settings.", "ChatGPT", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         }
@@ -219,6 +226,51 @@ namespace BypassSoftware
         private void RefreshChatCapture()
         {
             if (chat != null && !chat.IsDisposed) chat.UpdateCaptureContext(session, ChatCaptureArea());
+            if (eyeButton != null && !eyeButton.IsDisposed) eyeButton.AnchorToWorkArea(EyeAnchorArea());
+        }
+
+        private Rectangle EyeAnchorArea()
+        {
+            var choice = source.SelectedItem as DisplayChoice;
+            if (choice != null && choice.DeviceName != null)
+                return Screen.FromRectangle(choice.Area).WorkingArea;
+            return Screen.PrimaryScreen != null ? Screen.PrimaryScreen.WorkingArea : Screen.FromControl(this).WorkingArea;
+        }
+
+        private void EnsureEyeButton()
+        {
+            if (disposing || IsDisposed) return;
+            if (eyeButton == null || eyeButton.IsDisposed)
+            {
+                eyeButton = new FloatingEyeButton(
+                    () => ToggleChatAlert("eye button"),
+                    () => { OpenChatGpt(true); log.Write("Chat alert raised on top (eye button)."); },
+                    RestoreFromTray,
+                    UpdateEyeMenuLabel);
+                eyeButton.AnchorToWorkArea(EyeAnchorArea());
+                eyeButton.Show();
+                eyeButton.AnchorToWorkArea(EyeAnchorArea());
+                UpdateEyeButtonState();
+            }
+            UpdateEyeMenuLabel(eyeButton.DesiredVisible);
+        }
+
+        private void ToggleEyeButtonVisibility()
+        {
+            EnsureEyeButton();
+            if (eyeButton != null && !eyeButton.IsDisposed)
+                eyeButton.SetDesiredVisible(!eyeButton.DesiredVisible);
+        }
+
+        private void UpdateEyeButtonState()
+        {
+            if (eyeButton == null || eyeButton.IsDisposed) return;
+            eyeButton.SetAlertVisible(chat != null && !chat.IsDisposed && chat.IsChatAlertVisible);
+        }
+
+        private void UpdateEyeMenuLabel(bool visible)
+        {
+            if (trayEyeToggle != null) trayEyeToggle.Text = visible ? "Hide eye button" : "Show eye button";
         }
 
         private bool ShowChatGptReply(string reply)
@@ -397,6 +449,7 @@ namespace BypassSoftware
                     if (session != null) StopShare("Display settings changed. Start sharing again.");
                     RefreshDisplays();
                     SetShareControls(false);
+                    if (eyeButton != null && !eyeButton.IsDisposed) eyeButton.AnchorToWorkArea(EyeAnchorArea());
                 }));
             }
             catch (InvalidOperationException) { }
@@ -725,16 +778,18 @@ namespace BypassSoftware
             chatShortcut = null;
         }
 
-        private void ToggleChatAlertShortcut()
+        private void ToggleChatAlert(string trigger)
         {
             if (chat != null && chat.DismissVisibleChatAlert())
             {
-                log.Write("Chat alert hidden (" + chatShortcut + ").");
+                log.Write("Chat alert hidden (" + trigger + ").");
+                UpdateEyeButtonState();
                 return;
             }
             OpenChatGpt(true);
             bool opened = chat != null && !chat.ChatAlertBounds.IsEmpty;
-            log.Write((opened ? "Chat alert visible" : "Chat alert was not visible") + " (" + chatShortcut + ").");
+            log.Write((opened ? "Chat alert visible" : "Chat alert was not visible") + " (" + trigger + ").");
+            UpdateEyeButtonState();
         }
 
         private bool AcceptShortcutPress()
@@ -757,6 +812,12 @@ namespace BypassSoftware
                 return true;
             }
             return base.ProcessCmdKey(ref message, keyData);
+        }
+
+        protected override void OnShown(EventArgs args)
+        {
+            base.OnShown(args);
+            EnsureEyeButton();
         }
 
         protected override void OnHandleCreated(EventArgs args)
@@ -839,7 +900,7 @@ namespace BypassSoftware
             if (!disposing && message.Msg == HotkeyMessage && message.WParam == new IntPtr(ChatAlertHotkey) &&
                 chatHotkeyWindow != IntPtr.Zero && (message.LParam.ToInt64() & 0xffff000fL) == chatHotkeyData)
             {
-                if (AcceptShortcutPress()) ToggleChatAlertShortcut();
+                if (AcceptShortcutPress()) ToggleChatAlert(chatShortcut ?? "F9");
                 return;
             }
             if (!disposing && message.Msg == WindowsAlerts.Callback && windows != null && windows.UpdateVisibility((int)message.LParam))
@@ -866,6 +927,7 @@ namespace BypassSoftware
                 this.disposing = true;
                 UnregisterNotificationHotkey();
                 UnregisterChatHotkey();
+                if (eyeButton != null) eyeButton.AllowCloseAndDispose();
                 SystemEvents.DisplaySettingsChanged -= DisplaySettingsChanged;
                 displayTimer.Dispose();
                 if (chat != null) chat.Dispose();

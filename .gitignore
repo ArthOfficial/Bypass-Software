@@ -1,5 +1,10 @@
 /.niilit-build/
 /.bypass-build/
+/.bypass-portable
+/data/
+/portable/
+/dynamic_generated_config.json
+/enable-uiaccess.ps1
 /logs/
 /recordings/
 /niilit-popup.png

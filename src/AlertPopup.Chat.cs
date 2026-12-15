@@ -16,9 +16,10 @@ namespace BypassSoftware
         private TextBox prompt;
         private ChatTranscript chatLog;
         private ChatTranscript.MessageRow pendingUserRow, pendingReplyRow;
-        private Button capture, send, resetUsage;
+        private Button capture, send, resetUsage, hideButton;
         private Panel chatFooter;
         private FlowLayoutPanel draftImages;
+        private ToolTip headerTips;
         private readonly List<ChatImage> attachments = new List<ChatImage>();
         private readonly Action<ChatImage> preview;
         private bool ready, busy, responding, focusComposerOnActivate;
@@ -53,9 +54,16 @@ namespace BypassSoftware
                 Dismiss();
                 openAccounts();
             };
+            hideButton = Theme.Button("Hide");
+            hideButton.AccessibleName = "Hide chat notification";
+            hideButton.AccessibleDescription = "Hide this notification. Press F9 or use the bottom-right eye button to bring it back on top.";
+            Theme.Place(this, hideButton, 307, 12, 54, 25);
             var dismiss = Theme.Button("×");
             dismiss.AccessibleName = "Close chat notification";
             Theme.Place(this, dismiss, 367, 12, 27, 25);
+            headerTips = new ToolTip();
+            headerTips.SetToolTip(hideButton, "Hide notification (F9 or eye button to show again)");
+            headerTips.SetToolTip(dismiss, "Hide notification (F9 or eye button to show again)");
             displays = new ChatPicker("Display to capture");
             Theme.Place(this, displays, 16, 72, 286, 30);
             capture = Theme.Button("Capture");
@@ -121,24 +129,27 @@ namespace BypassSoftware
             };
             settings.Click += (sender, args) => { openSettings(); prompt.Focus(); };
             KeyDown += (sender, args) => { if (args.KeyCode == Keys.Escape) Dismiss(); };
+            hideButton.Click += (sender, args) => Dismiss();
             dismiss.Click += (sender, args) => Dismiss();
             UpdateChatButtons();
+        }
+
+        partial void DisposeChatExtras()
+        {
+            if (headerTips != null) headerTips.Dispose();
         }
 
         public void PresentChat()
         {
             Rectangle area = Visible ? Screen.FromControl(this).WorkingArea : ForegroundWorkArea();
+            keepOnTop = true;
             ActiveControl = prompt;
             focusComposerOnActivate = true;
             OpenOnScreen(area);
-            if (!PlaceAboveApps(area, Rectangle.Empty))
-            {
-                focusComposerOnActivate = false;
-                Dismiss();
-                return;
-            }
-            Activate();
+            PlaceAboveApps(area, Rectangle.Empty);
+            TopmostGuardian.ForceBringToFront(this, prompt);
             if (Form.ActiveForm == this) FocusComposerOnActivate();
+            TopmostGuardian.RequestCheck();
         }
 
         protected override void OnActivated(EventArgs args)

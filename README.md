@@ -1,29 +1,26 @@
 # Bypass Software
 
-Bypass Software is a Windows desktop app for screen sharing, recording with playback, and notification testing. It also has a ChatGPT notification with a message composer, screenshot attachments, image previews, and saved system instructions.
+Bypass Software is a portable Windows app for screen sharing, local recording and playback, and notification testing. Its chat alert supports text, screenshot attachments, image previews, and switching between your own AI accounts.
 
-## Download and run
+## Download
 
-Download `Bypass-Software.exe` from [GitHub Releases](https://github.com/ArthOfficial/bypass/releases). Run it directly from a writable folder or USB drive on Windows with .NET Framework 4.8. Bypass Software runs as the signed-in Windows user with `asInvoker` and `uiAccess="false"`.
+Download `Bypass-Software.exe` from [GitHub Releases](https://github.com/ArthOfficial/Bypass-Software/releases). Run it on Windows with .NET Framework 4.8. The app runs with your Windows user permissions.
 
-To build from source, run `.\build.ps1` in PowerShell.
+## Run from a USB drive
 
-Enable **Keep running in tray when closed** to keep shortcuts and active alerts working after closing the dashboard. Use **Exit Bypass Software** from the tray menu to quit.
+1. Copy the executable into a private folder on your USB drive. Run it and approve **Portable storage** to keep the app's data in that folder. If Windows treats the drive as fixed storage, run `.\Bypass-Software.exe --portable` from PowerShell to open the same prompt.
+2. To use chat, install the official [Codex CLI](https://developers.openai.com/codex/cli) on each PC and sign in through the app with your own ChatGPT account. Plan and usage limits apply. You can use the screen and notification tools without an AI account.
+3. Close the app before ejecting the drive. Use the **same folder** on the next trusted PC to reuse your saved preferences and eligible sign-ins. OpenAI may ask you to sign in again if a session expires or is revoked.
 
-## Chat alert
+Portable sign-ins live in the folder's `data` directory. They are separate from the executable. This mode does not encrypt the saved credentials at the file level. Use an encrypted USB drive and keep the folder private. Choose **No** at the portable storage prompt to keep sign-ins in your Windows profile instead.
 
-Press **F9** to show or hide the alert. You can also open it with **Chat alert** in the dashboard. In **Notifications**, use the Chat shortcut menu to choose **Chat Ctrl+Shift+O**, return to **Chat F9**, or turn the shortcut off for the session. The alert stays pinned above regular desktop windows while it is open.
+## Capture, sharing, and chat
 
-If the message box loses focus, click **Message · Click to type**. Select a display and click **Capture** for each screenshot you want to attach, or paste an image with **Ctrl+V**. With an image-capable model selected, **Send** submits all draft images together, even with a blank message box. Each sent message keeps clickable thumbnails for its images in the conversation. Later requests exclude the sent images. Use the gear beside **Send** to edit system instructions.
+- **Share screen** starts a local viewer for the selected display. Only share the viewer link with your intended viewers on a trusted network. **Record** saves locally and **Play** opens the recording.
+- **F9** toggles the chat alert. Use the floating eye or the tray menu if the shortcut is already reserved. The alert uses Windows' normal desktop window controls.
+- A captured or pasted image stays in the draft until you press **Send**. You can attach several images and open thumbnails in the chat history. The gear opens your chat instructions.
+- Sign-in, account checks, and messages you send use OpenAI services. Bypass Software has no separate account service or upload server for your credentials, recordings, or drafts. Sharing a screen makes the live view available to viewers with the local link while sharing is active.
 
-Bypass Software ignores alert shortcut presses that arrive within 200 ms of an accepted press. This applies to both the Chat alert and the regular alert.
+## Build
 
-The Chat alert shows **5hr limit: xx%** and **Reset (X)** for the active Codex account. **Reset (0)** stays visible and disabled when no banked resets are available. A dash indicates a value is unavailable or still loading. Confirming a reset asks Codex to apply one to eligible usage limits.
-
-## Codex accounts
-
-Install the [Codex runtime](https://developers.openai.com/codex/cli) on the PC and sign in with your own ChatGPT account. Codex is available on ChatGPT Free, with usage subject to the account’s plan limits. [Using Codex with your ChatGPT plan](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan)
-
-Saved sign-ins stay in the Windows user profile for the PC where you signed in. Sign in again on a new PC. Use the alert’s account dropdown to switch between saved accounts or choose **Manage accounts…** to add one.
-
-The release contains the executable. Keep your logs, recordings, and account files private.
+Run `.\build.ps1` in PowerShell to build the executable from source. The release contains the application only. Your local account data, logs, and recordings are excluded.

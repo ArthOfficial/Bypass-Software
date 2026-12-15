@@ -170,14 +170,21 @@ namespace BypassSoftware
             Activate();
         }
 
+        public event EventHandler ChatAlertStateChanged;
+
         public Rectangle ChatAlertBounds
         {
             get { return chatAlert != null && chatAlert.Visible ? chatAlert.Bounds : Rectangle.Empty; }
         }
 
+        public bool IsChatAlertVisible
+        {
+            get { return chatAlert != null && !chatAlert.IsDisposed && chatAlert.Visible; }
+        }
+
         public bool DismissVisibleChatAlert()
         {
-            if (chatAlert == null || !chatAlert.Visible || !chatAlert.CanFocus) return false;
+            if (chatAlert == null || chatAlert.IsDisposed || !chatAlert.Visible) return false;
             chatAlert.Dismiss();
             return true;
         }
@@ -201,9 +208,15 @@ namespace BypassSoftware
                 chatAlert.SetAccounts(accounts.Items, accounts.SelectedIndex);
                 chatAlert.FormClosing += (sender, args) =>
                 {
-                    if (args.CloseReason != CloseReason.UserClosing) return;
+                    if (args.CloseReason == CloseReason.WindowsShutDown ||
+                        args.CloseReason == CloseReason.ApplicationExitCall ||
+                        args.CloseReason == CloseReason.FormOwnerClosing) return;
                     args.Cancel = true;
-                    chatAlert.Dismiss();
+                    if (args.CloseReason == CloseReason.UserClosing) chatAlert.Dismiss();
+                };
+                chatAlert.VisibleChanged += (sender, args) =>
+                {
+                    if (ChatAlertStateChanged != null) ChatAlertStateChanged(this, EventArgs.Empty);
                 };
                 SyncAlertHistory();
             }
@@ -212,6 +225,7 @@ namespace BypassSoftware
             InitializeChat();
             RefreshChatAlert();
             chatAlert.PresentChat();
+            if (ChatAlertStateChanged != null) ChatAlertStateChanged(this, EventArgs.Empty);
         }
 
         private void SyncAlertHistory()
@@ -765,6 +779,7 @@ namespace BypassSoftware
             quota.Text = UsingCodex ? "Loading Codex usage…" : "";
             SetConnectionNotice("Connected. Loading the models available to this account…", Theme.Accent, false);
             ChatGptPlan.Model[] available = null;
+            Exception loadError = null;
             try
             {
                 using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
@@ -785,19 +800,17 @@ namespace BypassSoftware
                 }
             }
             catch (ChatGptPlan.ReconnectRequired) { throw; }
-            catch (Exception error)
+            catch (Exception error) { loadError = error; }
+            if (loadError != null)
             {
                 cancellation.ThrowIfCancellationRequested();
                 if (IsDisposed) return;
                 quota.Text = "";
                 string retry = UsingCodex ? "Use Refresh access to try again." : "Use Refresh models to try again.";
-                string reason = error is OperationCanceledException ? "The request timed out. " + retry :
-                    error is InvalidOperationException ? error.Message : retry;
+                string reason = loadError is OperationCanceledException ? "The request timed out. " + retry :
+                    loadError is InvalidOperationException ? loadError.Message : retry;
                 SetConnectionNotice("Connected. Models could not load. " + reason, Theme.StopText);
                 SetAccountPanel(true);
-            }
-            if (available == null)
-            {
                 if (UsingCodex && Connected)
                 {
                     try

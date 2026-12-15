@@ -13,7 +13,6 @@ namespace BypassSoftware
         private const int TaskbarWindow = 0x00040000;
         private const int TransparentInput = 0x00000020;
         private const int ShowNormalWithoutFocus = 4;
-        private const int CloakedAttribute = 14;
         private const uint KeepSize = 0x0001;
         private const uint KeepPosition = 0x0002;
         private const uint KeepFocus = 0x0010;
@@ -22,6 +21,8 @@ namespace BypassSoftware
         private readonly Timer hideTimer = new Timer { Interval = 6500 };
         private readonly Label message;
         private readonly bool interactive;
+        private readonly IDisposable topmostGuard;
+        private bool keepOnTop;
 
         public AlertPopup() : this(false) { }
 
@@ -41,7 +42,7 @@ namespace BypassSoftware
             if (!interactive) Opacity = .98; // Layered Windows can pass pointer input through the passive popup.
 
             Theme.Place(this, new AppMark(), 16, 20, 40, 40);
-            Theme.Place(this, Theme.Label("Bypass Software notification", Theme.Heading, Theme.Accent), 68, 12, 322, 25);
+            Theme.Place(this, Theme.Label("Bypass Software notification", Theme.Heading, Theme.Accent), 68, 12, interactive ? 232 : 322, 25);
             if (!interactive)
             {
                 message = Theme.Label("", Theme.Body, Theme.Text);
@@ -49,7 +50,13 @@ namespace BypassSoftware
                 Theme.Place(this, message, 68, 40, 322, 34);
             }
             hideTimer.Tick += (sender, args) => Dismiss();
+            topmostGuard = TopmostGuardian.Register(this,
+                () => keepOnTop && !Disposing && !IsDisposed,
+                () => Opacity > 0 && !TopmostGuardian.HasOpenDropdown,
+                isPriorityOverlay: false);
         }
+
+        partial void DisposeChatExtras();
 
         protected override bool ShowWithoutActivation { get { return !interactive; } }
 
@@ -70,6 +77,7 @@ namespace BypassSoftware
         {
             message.Text = text;
             Rectangle area = ForegroundWorkArea();
+            keepOnTop = true;
             OpenOnScreen(area);
             Size textSize = TextRenderer.MeasureText(text, message.Font, new Size(message.Width, int.MaxValue),
                 TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix);
@@ -81,6 +89,7 @@ namespace BypassSoftware
                 Update();
                 hideTimer.Stop();
                 hideTimer.Start();
+                TopmostGuardian.RequestCheck();
             }
             else Dismiss();
             return opened;
@@ -108,28 +117,33 @@ namespace BypassSoftware
                 int below = occupied.Bottom + margin;
                 position = below + Height <= area.Bottom ? new Point(position.X, below) : new Point(area.Left + margin, position.Y);
             }
+            if (IsIconic(Handle)) ShowWindowWithoutActivation(Handle, ShowNormalWithoutFocus);
             uint flags = KeepSize | ShowWindow;
             if (!interactive) flags |= KeepFocus;
             return SetWindowPos(Handle, TopmostWindow, position.X, position.Y, 0, 0, flags)
-                && IsWindowVisible(Handle) && !IsIconic(Handle) && !IsCloaked(Handle);
+                && IsWindowVisible(Handle) && !IsIconic(Handle);
+        }
+
+        protected override void WndProc(ref Message message)
+        {
+            TopmostGuardian.ProtectWindowPosChanging(ref message,
+                () => keepOnTop && !Disposing && !IsDisposed && Opacity > 0);
+            base.WndProc(ref message);
         }
 
         protected override void OnDeactivate(EventArgs args)
         {
             base.OnDeactivate(args);
-            if (!interactive || !Visible || !IsHandleCreated || Disposing) return;
+            if (!interactive || !keepOnTop || !Visible || !IsHandleCreated || Disposing || TopmostGuardian.HasOpenDropdown) return;
             // Let Windows finish activating the other window before restoring our stacking position.
             BeginInvoke(new MethodInvoker(() =>
             {
-                if (CanFocus && Opacity > 0)
-                    SetWindowPos(Handle, TopmostWindow, 0, 0, 0, 0, KeepSize | KeepPosition | KeepFocus);
+                if (keepOnTop && !IsDisposed && IsHandleCreated && Opacity > 0 && !TopmostGuardian.HasOpenDropdown)
+                {
+                    SetWindowPos(Handle, TopmostWindow, 0, 0, 0, 0, KeepSize | KeepPosition | KeepFocus | ShowWindow);
+                    TopmostGuardian.RequestCheck();
+                }
             }));
-        }
-
-        private static bool IsCloaked(IntPtr window)
-        {
-            uint cloaked;
-            return DwmGetWindowAttribute(window, CloakedAttribute, out cloaked, sizeof(uint)) == 0 && cloaked != 0;
         }
 
         private Point PopupLocation(Rectangle area)
@@ -140,13 +154,20 @@ namespace BypassSoftware
 
         public void Dismiss()
         {
+            keepOnTop = false;
             hideTimer.Stop();
             Hide();
         }
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) hideTimer.Dispose();
+            if (disposing)
+            {
+                keepOnTop = false;
+                if (topmostGuard != null) topmostGuard.Dispose();
+                DisposeChatExtras();
+                hideTimer.Dispose();
+            }
             base.Dispose(disposing);
         }
 
@@ -165,8 +186,5 @@ namespace BypassSoftware
         [DllImport("user32.dll")]
         private static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y,
             int width, int height, uint flags);
-
-        [DllImport("dwmapi.dll")]
-        private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out uint value, int size);
     }
 }

@@ -19,9 +19,8 @@ namespace BypassSoftware
         private readonly Func<string> executable;
         private readonly Action<string> openBrowser;
 
-        // Codex credentials are scoped to this profile path, which predates the display name.
         public CodexAccess(string profileId = "") : this(
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Niilit",
+            Path.Combine(AppPaths.IsPortable ? ChatPreferences.DataDirectory : AppPaths.LocalProfileDirectory,
                 profileId.Length == 0 ? "codex" : Path.Combine("codex-profiles", profileId)),
             FindExecutable, url => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })) { }
 
@@ -126,13 +125,12 @@ namespace BypassSoftware
             var legacy = Object(result, "rateLimits");
             var limits = Object(Object(result, "rateLimitsByLimitId"), "codex") ?? legacy;
             int? remaining = FiveHourRemaining(limits);
-            string legacyId = Text(legacy, "limitId");
-            if (!remaining.HasValue && (legacyId.Length == 0 || legacyId == "codex"))
-                remaining = FiveHourRemaining(legacy);
+            if (!remaining.HasValue && Text(legacy, "limitId") != "" && Text(legacy, "limitId") != "codex")
+                legacy = null;
             int available;
             int? resets = Int32.TryParse(Text(Object(result, "rateLimitResetCredits"), "availableCount"), out available)
                 ? Math.Max(0, available) : (int?)null;
-            return new UsageSnapshot(FormatUsage(limits), remaining, resets);
+            return new UsageSnapshot(FormatUsage(limits), remaining ?? FiveHourRemaining(legacy), resets);
         }
 
         public async Task<UsageSnapshot> GetUsage(string expectedEmail, CancellationToken token)
@@ -265,7 +263,7 @@ namespace BypassSoftware
             Directory.CreateDirectory(home);
             var start = new ProcessStartInfo(path)
             {
-                Arguments = "app-server --listen stdio:// -c cli_auth_credentials_store=keyring -c forced_login_method=chatgpt " +
+                Arguments = "app-server --listen stdio:// -c cli_auth_credentials_store=file -c forced_login_method=chatgpt " +
                     "-c features.shell_tool=false -c features.shell_snapshot=false -c features.view_image=false " +
                     "-c features.multi_agent=false -c features.apps=false -c web_search=disabled -c mcp_servers={}",
                 UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = home,
@@ -288,7 +286,7 @@ namespace BypassSoftware
                     timeout.CancelAfter(TimeSpan.FromSeconds(15));
                     await rpc.Call("initialize", new
                     {
-                        clientInfo = new { name = "bypass_software", title = "Bypass Software", version = typeof(CodexAccess).Assembly.GetName().Version.ToString() }
+                        clientInfo = new { name = "bypass-software", title = "Bypass Software", version = typeof(CodexAccess).Assembly.GetName().Version.ToString() }
                     }, timeout.Token);
                     await rpc.Notify("initialized", token);
                 }
@@ -299,6 +297,17 @@ namespace BypassSoftware
 
         internal static string FindExecutable()
         {
+            foreach (string bundled in new[]
+            {
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "codex.exe"),
+                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "codex", "codex.exe"),
+                Path.Combine(AppPaths.PortableDirectory, "codex.exe"),
+                Path.Combine(AppPaths.PortableDirectory, "codex", "codex.exe"),
+                Path.Combine(AppPaths.PortableDirectory, "codex-runtime", "codex.exe")
+            })
+            {
+                if (File.Exists(bundled)) return bundled;
+            }
             foreach (string directory in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
             {
                 string folder = directory.Trim().Trim('"');

@@ -81,12 +81,23 @@ namespace BypassSoftware
                 };
                 menu.Items.Add(option);
             }
+            var dropdownScope = TopmostGuardian.EnterDropdown(menu);
             menu.Closed += (sender, closed) =>
             {
+                dropdownScope.Dispose();
                 if (IsHandleCreated && !IsDisposed) BeginInvoke(new Action(menu.Dispose));
                 else menu.Dispose();
             };
-            menu.Show(this, new Point(0, Height + 5));
+            try
+            {
+                menu.Show(this, new Point(0, Height + 5));
+            }
+            catch
+            {
+                dropdownScope.Dispose();
+                menu.Dispose();
+                throw;
+            }
         }
 
         protected override void OnPaint(PaintEventArgs args)

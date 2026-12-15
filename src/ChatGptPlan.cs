@@ -28,29 +28,70 @@ namespace BypassSoftware
         private static readonly HttpClient Http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         private static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         private readonly string settingsPath;
+        private readonly string legacySettingsPath;
         private readonly Action<string> openBrowser;
         private Settings settings;
 
-        public ChatGptPlan() : this(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Niilit", "chatgpt.dat")) { }
+        public ChatGptPlan() : this(Path.Combine(ChatPreferences.DataDirectory, "chatgpt.dat"), null, AppPaths.IsPortable ? null : LegacySettingsPath()) { }
 
-        internal ChatGptPlan(string path, Action<string> openBrowser = null)
+        internal ChatGptPlan(string path, Action<string> openBrowser = null, string legacyPath = null)
         {
             settingsPath = path;
+            legacySettingsPath = legacyPath;
             this.openBrowser = openBrowser ?? (url => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }));
             settings = ReadSettings();
         }
 
+        private static string LegacySettingsPath()
+        {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Niilit", "chatgpt.dat");
+        }
+
         private Settings ReadSettings()
         {
-            if (!File.Exists(settingsPath)) return new Settings();
-            byte[] data;
-            using (var file = new FileStream(settingsPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+            if (File.Exists(settingsPath))
+            {
+                bool wasProtected;
+                var loaded = LoadSettingsFile(settingsPath, out wasProtected);
+                if (wasProtected != !AppPaths.IsPortable)
+                {
+                    try { Save(loaded); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+                return loaded;
+            }
+            if (!String.IsNullOrEmpty(legacySettingsPath) && File.Exists(legacySettingsPath))
+            {
+                try
+                {
+                    bool ignored;
+                    var migrated = LoadSettingsFile(legacySettingsPath, out ignored);
+                    Save(migrated);
+                    return migrated;
+                }
+                catch (CryptographicException) { }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+                catch (ArgumentException) { }
+                catch (InvalidOperationException) { }
+            }
+            return new Settings();
+        }
+
+        private static Settings LoadSettingsFile(string path, out bool wasProtected)
+        {
+            byte[] raw;
+            using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
             using (var bytes = new MemoryStream())
             {
                 file.CopyTo(bytes);
-                data = ProtectedData.Unprotect(bytes.ToArray(), null, DataProtectionScope.CurrentUser);
+                raw = bytes.ToArray();
             }
-            var saved = new JavaScriptSerializer().Deserialize<Settings>(Encoding.UTF8.GetString(data));
+            bool portable = IsPortableJson(raw);
+            wasProtected = !portable;
+            byte[] data = portable ? raw : ProtectedData.Unprotect(raw, null, DataProtectionScope.CurrentUser);
+            var saved = new JavaScriptSerializer().Deserialize<Settings>(Encoding.UTF8.GetString(data)) ?? new Settings();
             // Version 1.9 stored just one account in this same encrypted file.
             if (saved.Profile != null)
             {
@@ -58,7 +99,19 @@ namespace BypassSoftware
                 saved.ActiveClientId = saved.Profile.ClientId;
                 saved.Profile = null;
             }
+            if (saved.Profiles == null) saved.Profiles = new Profile[0];
             return saved;
+        }
+
+        private static bool IsPortableJson(byte[] bytes)
+        {
+            for (int i = 0; i < bytes.Length; i++)
+            {
+                byte value = bytes[i];
+                if (value == ' ' || value == '\t' || value == '\r' || value == '\n') continue;
+                return value == '{';
+            }
+            return false;
         }
 
         private Profile Active { get { return settings.Profiles.FirstOrDefault(profile => profile.ClientId == settings.ActiveClientId); } }
@@ -671,10 +724,10 @@ namespace BypassSoftware
         {
             Directory.CreateDirectory(Path.GetDirectoryName(settingsPath));
             string temporary = settingsPath + "." + Guid.NewGuid().ToString("N");
-            byte[] data = Encoding.UTF8.GetBytes(new JavaScriptSerializer().Serialize(next));
+            byte[] data = new UTF8Encoding(false).GetBytes(new JavaScriptSerializer().Serialize(next));
             try
             {
-                File.WriteAllBytes(temporary, ProtectedData.Protect(data, null, DataProtectionScope.CurrentUser));
+                File.WriteAllBytes(temporary, AppPaths.IsPortable ? data : ProtectedData.Protect(data, null, DataProtectionScope.CurrentUser));
                 if (File.Exists(settingsPath)) File.Replace(temporary, settingsPath, null);
                 else File.Move(temporary, settingsPath);
                 settings = next;

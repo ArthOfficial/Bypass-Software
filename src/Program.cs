@@ -13,8 +13,8 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyTitle("Niilit")]
 [assembly: System.Reflection.AssemblyDescription("Screen sharing and notification testing")]
 [assembly: System.Reflection.AssemblyProduct("Niilit")]
-[assembly: System.Reflection.AssemblyVersion("1.22.1.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.22.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.22.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.22.2.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace Niilit

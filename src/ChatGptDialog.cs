@@ -561,9 +561,9 @@ namespace Niilit
             string text = draft.Trim();
             if (text.Length == 0 && photos.Length == 0) return;
             var model = models.SelectedItem as ChatGptPlan.Model;
-            bool attachOnly = text.Length == 0 &&
-                (String.IsNullOrWhiteSpace(instructions) || !Connected || needsSignIn || model == null || !model.SupportsImages);
-            if (!attachOnly && (!Connected || needsSignIn || model == null)) return;
+            bool canSend = Connected && !needsSignIn && model != null;
+            bool attachOnly = text.Length == 0 && (!canSend || !model.SupportsImages);
+            if (!attachOnly && !canSend) return;
             if (!attachOnly && !model.SupportsImages && photos.Length > 0)
                 throw new InvalidOperationException("Choose an image-capable model before sending, or remove the attachments.");
 

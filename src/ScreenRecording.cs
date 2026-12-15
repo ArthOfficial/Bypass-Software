@@ -7,10 +7,11 @@ using System.IO;
 using System.Text;
 using System.Threading;
 
-namespace Niilit
+namespace BypassSoftware
 {
     internal sealed class ScreenRecording : IDisposable
     {
+        public const string FilePrefix = "Bypass-Software-";
         private const int FramesPerSecond = 15;
         private const long SegmentLimit = 1024L * 1024 * 1024;
         private readonly ManualResetEvent stop = new ManualResetEvent(false);
@@ -27,8 +28,8 @@ namespace Niilit
             this.latest = latest;
             this.log = log;
             string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-            fileBase = Path.Combine(directory, "Niilit-" + stamp + "-" + Guid.NewGuid().ToString("N").Substring(0, 6));
-            writer = new Thread(() => Record(firstFrame)) { IsBackground = true, Name = "Niilit recording" };
+            fileBase = Path.Combine(directory, FilePrefix + stamp + "-" + Guid.NewGuid().ToString("N").Substring(0, 6));
+            writer = new Thread(() => Record(firstFrame)) { IsBackground = true, Name = "Bypass Software recording" };
             writer.Start();
         }
 

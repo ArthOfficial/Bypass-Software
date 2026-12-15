@@ -2,10 +2,11 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Win32;
 
-namespace Niilit
+namespace BypassSoftware
 {
     internal static class ChatPreferences
     {
+        // Keep the existing Windows profile settings and saved account list.
         private const string Path = @"Software\Niilit\Chat";
         private const string Profiles = Path + @"\CodexAccounts";
         private const string DefaultAccount = "Default";

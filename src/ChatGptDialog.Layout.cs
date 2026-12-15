@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-namespace Niilit
+namespace BypassSoftware
 {
     internal sealed partial class ChatGptDialog
     {
@@ -31,7 +31,7 @@ namespace Niilit
 
         private void BuildLayout()
         {
-            Text = "Niilit ChatGPT";
+            Text = "Bypass Software ChatGPT";
             ClientSize = new Size(900, 728);
             MinimumSize = new Size(700, 610);
             StartPosition = FormStartPosition.CenterParent;

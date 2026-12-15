@@ -2,7 +2,7 @@ using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
 
-namespace Niilit
+namespace BypassSoftware
 {
     internal sealed class WindowsAlerts
     {
@@ -20,7 +20,7 @@ namespace Niilit
 
         public bool AlertVisible { get; private set; }
 
-        public bool Send(IntPtr handle, string text, string title = "Niilit")
+        public bool Send(IntPtr handle, string text, string title = "Bypass Software")
         {
             if (window != handle && !Reconnect(handle)) return false;
             var data = Data(handle);
@@ -58,7 +58,7 @@ namespace Niilit
             var data = Data(handle);
             data.Flags = 0x01 | 0x02 | 0x04;
             data.Icon = SystemIcons.Information.Handle;
-            data.Tip = "Niilit notifications";
+            data.Tip = "Bypass Software notifications";
             data.CallbackMessage = Callback;
             if (!ShellNotifyIcon(AddIcon, ref data)) return false;
             window = handle;

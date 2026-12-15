@@ -2,7 +2,7 @@ using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 
-namespace Niilit
+namespace BypassSoftware
 {
     internal sealed class DisplayChoice
     {

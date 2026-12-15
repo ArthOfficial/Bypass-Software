@@ -15,7 +15,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
-namespace Niilit
+namespace BypassSoftware
 {
     internal sealed class ChatGptPlan
     {
@@ -196,7 +196,7 @@ namespace Niilit
                 };
                 if (previous == null)
                 {
-                    parameters.Add("agent_name_hint", "Niilit");
+                    parameters.Add("agent_name_hint", "Bypass Software");
                     if (addAccount) parameters.Add("prompt", "select_account");
                 }
                 else
@@ -215,7 +215,7 @@ namespace Niilit
                     catch (OperationCanceledException)
                     {
                         cancellation.ThrowIfCancellationRequested();
-                        throw new InvalidOperationException("Niilit did not receive the browser callback. Start sign-in again from this window.");
+                        throw new InvalidOperationException("Bypass Software did not receive the browser callback. Start sign-in again from this window.");
                     }
                 }
             }
@@ -254,7 +254,7 @@ namespace Niilit
                     }
                     if (String.IsNullOrEmpty(clientId) || clientId == "dynamic_agent_client" || clientId.Length > 200 ||
                         clientId.Any(character => !(Char.IsLetterOrDigit(character) || character == '_' || character == '-')))
-                        throw new InvalidOperationException("The browser did not return a valid Niilit registration. Try signing in again.");
+                        throw new InvalidOperationException("The browser did not return a valid Bypass Software registration. Try signing in again.");
 
                     report(SignInStage.ExchangingCode);
                     if (previous == null) await SaveRegistration(clientId, verification.Token);
@@ -273,19 +273,19 @@ namespace Niilit
                         verification.Token.ThrowIfCancellationRequested();
                         SaveTokens(ReadSettings(), profile, token, false);
                     }
-                    callback.Complete(Connected ? "Connected to Niilit" : "Signed in to Niilit",
-                        Connected ? "Your account is verified and saved. Return to Niilit to load your models." : "Return to Niilit to enable ChatGPT plan usage.", true);
+                    callback.Complete(Connected ? "Connected to Bypass Software" : "Signed in to Bypass Software",
+                        Connected ? "Your account is verified and saved. Return to Bypass Software to load your models." : "Return to Bypass Software to enable ChatGPT plan usage.", true);
                 }
                 catch (OperationCanceledException)
                 {
-                    string reason = cancellation.IsCancellationRequested ? "You canceled sign-in in Niilit." : "OpenAI did not finish verification in time. Retry from Niilit.";
+                    string reason = cancellation.IsCancellationRequested ? "You canceled sign-in in Bypass Software." : "OpenAI did not finish verification in time. Retry from Bypass Software.";
                     callback.Complete("Sign-in did not finish", reason, false);
                     if (cancellation.IsCancellationRequested) throw;
                     throw new InvalidOperationException(reason);
                 }
                 catch (Exception error)
                 {
-                    callback.Complete("Niilit could not sign in", ConnectionError(error), false);
+                    callback.Complete("Bypass Software could not sign in", ConnectionError(error), false);
                     throw;
                 }
             }
@@ -315,16 +315,16 @@ namespace Niilit
                         return "Windows could not establish a secure connection to OpenAI.";
                     if (network.Status == WebExceptionStatus.NameResolutionFailure || network.Status == WebExceptionStatus.ProxyNameResolutionFailure)
                         return "Windows could not look up the OpenAI sign-in server or its proxy.";
-                    return "Niilit could not complete the OpenAI request (" + network.Status + "). Try again.";
+                    return "Bypass Software could not complete the OpenAI request (" + network.Status + "). Try again.";
                 }
-                return "Niilit could not complete the OpenAI network request. Try again.";
+                return "Bypass Software could not complete the OpenAI network request. Try again.";
             }
-            if (error is SocketException) return "Niilit could not open or read its local browser callback. Try signing in again.";
-            if (error is System.ComponentModel.Win32Exception) return "Niilit could not open your default browser.";
-            if (error is IOException || error is UnauthorizedAccessException) return "Niilit could not read or save its local ChatGPT account settings.";
-            if (error is CryptographicException) return "Niilit could not verify or protect the ChatGPT account on this PC.";
+            if (error is SocketException) return "Bypass Software could not open or read its local browser callback. Try signing in again.";
+            if (error is System.ComponentModel.Win32Exception) return "Bypass Software could not open your default browser.";
+            if (error is IOException || error is UnauthorizedAccessException) return "Bypass Software could not read or save its local ChatGPT account settings.";
+            if (error is CryptographicException) return "Bypass Software could not verify or protect the ChatGPT account on this PC.";
             if (error is InvalidOperationException) return error.Message;
-            return "Niilit did not finish connecting your ChatGPT account. Try again from the app.";
+            return "Bypass Software did not finish connecting your ChatGPT account. Try again from the app.";
         }
 
         private static async Task<Discovery> Discover(CancellationToken cancellation)
@@ -338,7 +338,7 @@ namespace Niilit
                     {
                         CheckSignInResponse(response, "load sign-in settings");
                         var fields = Json(await response.Content.ReadAsStringAsync());
-                        if (Value(fields, "issuer") != Issuer) throw new InvalidOperationException("Niilit could not verify OpenAI’s sign-in server.");
+                        if (Value(fields, "issuer") != Issuer) throw new InvalidOperationException("Bypass Software could not verify OpenAI’s sign-in server.");
                         return new Discovery(TrustedEndpoint(fields, "authorization_endpoint"), TrustedEndpoint(fields, "token_endpoint"), TrustedEndpoint(fields, "jwks_uri"));
                     }
                 }
@@ -353,7 +353,7 @@ namespace Niilit
         private static void CheckSignInResponse(HttpResponseMessage response, string step)
         {
             if (!response.IsSuccessStatusCode)
-                throw new InvalidOperationException("Niilit could not " + step + ". OpenAI returned HTTP " + (int)response.StatusCode + ".");
+                throw new InvalidOperationException("Bypass Software could not " + step + ". OpenAI returned HTTP " + (int)response.StatusCode + ".");
         }
 
         private static Uri TrustedEndpoint(Dictionary<string, object> fields, string key)
@@ -361,7 +361,7 @@ namespace Niilit
             Uri target;
             if (!Uri.TryCreate(Value(fields, key), UriKind.Absolute, out target) || target.GetLeftPart(UriPartial.Authority) != Issuer ||
                 target.UserInfo.Length != 0 || target.Query.Length != 0 || target.Fragment.Length != 0)
-                throw new InvalidOperationException("Niilit could not verify an OpenAI sign-in endpoint.");
+                throw new InvalidOperationException("Bypass Software could not verify an OpenAI sign-in endpoint.");
             return target;
         }
 
@@ -420,7 +420,7 @@ namespace Niilit
                                 transferred = true;
                                 return new BrowserCallback(client, parameters);
                             }
-                            SendPage(client, "Invalid sign-in callback", "Return to the browser tab opened by Niilit.", false);
+                            SendPage(client, "Invalid sign-in callback", "Return to the browser tab opened by Bypass Software.", false);
                         }
                         catch (IOException) { }
                         catch (ObjectDisposedException) { cancellation.ThrowIfCancellationRequested(); throw; }
@@ -718,7 +718,7 @@ namespace Niilit
             if (!valid || Value(claims, "iss") != Issuer || !audienceMatches || !partyMatches || Value(claims, "nonce") != nonce || Value(claims, "sub").Length == 0 ||
                 !Int64.TryParse(Value(claims, "exp"), out expires) || expires + 5 < now ||
                 !Int64.TryParse(Value(claims, "iat"), out issued) || issued - 5 > now)
-                throw new InvalidOperationException("Niilit could not verify the ChatGPT account identity.");
+                throw new InvalidOperationException("Bypass Software could not verify the ChatGPT account identity.");
             return claims;
         }
 
@@ -792,9 +792,9 @@ namespace Niilit
             {
                 if (code == WorkspaceDenied) return WorkspaceHelp;
                 if (code == "invalid_grant") return "OpenAI rejected the sign-in code. Retry with the same account, or use Add account for another workspace.";
-                if (code == "invalid_client") return "OpenAI rejected the Niilit account registration. Try signing in with Add account.";
+                if (code == "invalid_client") return "OpenAI rejected the Bypass Software account registration. Try signing in with Add account.";
                 if (code == "access_denied") return "OpenAI declined this sign-in. Check the selected account and try again.";
-                return "OpenAI could not authorize this connection (HTTP " + status + "). Try again from Niilit.";
+                return "OpenAI could not authorize this connection (HTTP " + status + "). Try again from Bypass Software.";
             }
         }
 

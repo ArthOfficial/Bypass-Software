@@ -1,4 +1,4 @@
-param([string]$OutputPath = (Join-Path $PSScriptRoot 'niilit.exe'))
+param([string]$OutputPath = (Join-Path $PSScriptRoot 'Bypass-Software.exe'))
 
 $ErrorActionPreference = 'Stop'
 
@@ -9,7 +9,7 @@ if (-not (Test-Path -LiteralPath $compiler)) {
     $compiler = Join-Path $framework 'csc.exe'
 }
 if (-not (Test-Path -LiteralPath $compiler)) {
-    throw 'The Windows .NET Framework 4.x C# compiler is required to build Niilit.'
+    throw 'The Windows .NET Framework 4.x C# compiler is required to build Bypass Software.'
 }
 
 $source = Join-Path $PSScriptRoot 'src'
@@ -18,8 +18,8 @@ $arguments = @(
     '/nologo', '/target:winexe', '/optimize+', '/platform:anycpu', '/warnaserror+',
     "/out:$output",
     "/win32manifest:$source\app.manifest",
-    "/resource:$source\viewer.html,Niilit.Viewer.html",
-    "/resource:$source\chatgpt-mark.png,Niilit.ChatGptMark.png",
+    "/resource:$source\viewer.html,BypassSoftware.Viewer.html",
+    "/resource:$source\chatgpt-mark.png,BypassSoftware.ChatGptMark.png",
     '/reference:System.Drawing.dll', '/reference:System.Windows.Forms.dll',
     '/reference:System.Net.Http.dll', '/reference:System.Security.dll', '/reference:System.Web.Extensions.dll'
 )

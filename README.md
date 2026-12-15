@@ -1,14 +1,14 @@
-# Niilit
+# Bypass Software
 
-Niilit is a Windows desktop app for screen sharing, recording with playback, and notification testing. It also has a ChatGPT notification with a message composer, screenshot attachments, image previews, and saved system instructions.
+Bypass Software is a Windows desktop app for screen sharing, recording with playback, and notification testing. It also has a ChatGPT notification with a message composer, screenshot attachments, image previews, and saved system instructions.
 
 ## Download and run
 
-Download `niilit.exe` from [GitHub Releases](https://github.com/ArthOfficial/bypass/releases). Run it directly from a writable folder or USB drive on Windows with .NET Framework 4.8. Niilit runs as the signed-in Windows user with `asInvoker` and `uiAccess="false"`.
+Download `Bypass-Software.exe` from [GitHub Releases](https://github.com/ArthOfficial/bypass/releases). Run it directly from a writable folder or USB drive on Windows with .NET Framework 4.8. Bypass Software runs as the signed-in Windows user with `asInvoker` and `uiAccess="false"`.
 
 To build from source, run `.\build.ps1` in PowerShell.
 
-Enable **Keep running in tray when closed** to keep shortcuts and active alerts working after closing the dashboard. Use **Exit Niilit** from the tray menu to quit.
+Enable **Keep running in tray when closed** to keep shortcuts and active alerts working after closing the dashboard. Use **Exit Bypass Software** from the tray menu to quit.
 
 ## Chat alert
 
@@ -16,7 +16,7 @@ Press **F9** to show or hide the alert. You can also open it with **Chat alert**
 
 If the message box loses focus, click **Message · Click to type**. Select a display and click **Capture** for each screenshot you want to attach, or paste an image with **Ctrl+V**. With an image-capable model selected, **Send** submits all draft images together, even with a blank message box. Each sent message keeps clickable thumbnails for its images in the conversation. Later requests exclude the sent images. Use the gear beside **Send** to edit system instructions.
 
-Niilit ignores alert shortcut presses that arrive within 200 ms of an accepted press. This applies to both the Chat alert and the regular alert.
+Bypass Software ignores alert shortcut presses that arrive within 200 ms of an accepted press. This applies to both the Chat alert and the regular alert.
 
 The Chat alert shows **5hr limit: xx%** and **Reset (X)** for the active Codex account. **Reset (0)** stays visible and disabled when no banked resets are available. A dash indicates a value is unavailable or still loading. Confirming a reset asks Codex to apply one to eligible usage limits.
 

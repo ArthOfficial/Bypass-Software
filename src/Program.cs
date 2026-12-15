@@ -13,8 +13,8 @@ using Microsoft.Win32;
 [assembly: System.Reflection.AssemblyTitle("Niilit")]
 [assembly: System.Reflection.AssemblyDescription("Screen sharing and notification testing")]
 [assembly: System.Reflection.AssemblyProduct("Niilit")]
-[assembly: System.Reflection.AssemblyVersion("1.25.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.25.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.25.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.25.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace Niilit
@@ -32,7 +32,7 @@ namespace Niilit
 
     internal sealed class MainWindow : Form
     {
-        private enum ChatHotkeyChoice { Default, F9, Off }
+        private enum ChatHotkeyChoice { F9, CtrlShift, Off }
 
         private const string ShareHelp = "Send the link to a viewer on the same network.";
         private const int HotkeyMessage = 0x0312;
@@ -340,8 +340,8 @@ namespace Niilit
             hotkeyMode.ForeColor = Theme.Text;
             hotkeyMode.AccessibleDescription = "Send an alert while Niilit is open, even when another app is focused.";
             Theme.Place(card, hotkeyMode, 16, 67, 147, 23);
-            chatHotkeyPicker.AddRange(new[] { "Chat Ctrl+Shift+O", "Chat F9", "Chat shortcut off" });
-            chatHotkeyPicker.SelectedIndex = (int)ChatHotkeyChoice.Default;
+            chatHotkeyPicker.AddRange(new[] { "Chat F9", "Chat Ctrl+Shift+O", "Chat shortcut off" });
+            chatHotkeyPicker.SelectedIndex = (int)ChatHotkeyChoice.F9;
             chatHotkeyPicker.AccessibleDescription = "Choose the key that shows or hides the Chat alert while Niilit runs.";
             Theme.Place(card, chatHotkeyPicker, 171, 66, 151, 26);
             Theme.Place(card, Theme.Label("Alert message (optional)", Theme.SmallBold, Theme.Muted), 16, 94, 306, 19);

@@ -52,7 +52,7 @@ namespace Niilit
         private bool signInFailed;
         private CodexAccess.Account codexAccount;
         private int? fiveHourRemaining;
-        private int availableResets;
+        private int? availableResets;
         private ChatGptPlan.SignInStage signInStage;
         private string instructions;
         private bool notifyReplies;
@@ -234,13 +234,13 @@ namespace Niilit
                     canSend ? "Enter to send · Ctrl+V to paste an image" : "Open Accounts to connect and choose a model.";
             chatAlert.SetChatState(context, current, canSend, pending != null, sending);
             bool showUsage = UsingCodex && Connected && !needsSignIn;
-            chatAlert.SetUsage(showUsage ? fiveHourRemaining : null, showUsage ? availableResets : 0);
+            chatAlert.SetUsage(showUsage ? fiveHourRemaining : null, showUsage ? availableResets : null);
         }
 
         private void SetCodexUsage(CodexAccess.UsageSnapshot usage)
         {
             fiveHourRemaining = usage == null ? null : usage.FiveHourRemaining;
-            availableResets = usage == null ? 0 : usage.AvailableResets;
+            availableResets = usage == null ? null : usage.AvailableResets;
             quota.Text = usage == null ? "" : FormatPlan(codexAccount) + "  ·  " + usage.Summary;
             RefreshChatAlert();
         }
@@ -281,7 +281,7 @@ namespace Niilit
 
         private void ConfirmCodexReset()
         {
-            if (pending != null || !UsingCodex || !Connected || needsSignIn || availableResets == 0) return;
+            if (pending != null || !UsingCodex || !Connected || needsSignIn || availableResets.GetValueOrDefault() <= 0) return;
             string email = codexAccount.Email;
             string profile = codexProfileId + ":" + email;
             string attemptKey;
@@ -764,7 +764,7 @@ namespace Niilit
             models.Clear();
             quota.Text = UsingCodex ? "Loading Codex usage…" : "";
             SetConnectionNotice("Connected. Loading the models available to this account…", Theme.Accent, false);
-            ChatGptPlan.Model[] available;
+            ChatGptPlan.Model[] available = null;
             try
             {
                 using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
@@ -795,6 +795,19 @@ namespace Niilit
                     error is InvalidOperationException ? error.Message : retry;
                 SetConnectionNotice("Connected. Models could not load. " + reason, Theme.StopText);
                 SetAccountPanel(true);
+            }
+            if (available == null)
+            {
+                if (UsingCodex && Connected)
+                {
+                    try
+                    {
+                        var usage = await codex.GetUsage(codexAccount.Email, cancellation);
+                        if (!IsDisposed) SetCodexUsage(usage);
+                    }
+                    catch (InvalidOperationException) { }
+                    catch (OperationCanceledException) { cancellation.ThrowIfCancellationRequested(); }
+                }
                 return;
             }
             cancellation.ThrowIfCancellationRequested();

@@ -122,10 +122,31 @@ namespace Niilit
             }
             catch (InvalidOperationException) { }
             catch (OperationCanceledException) { token.ThrowIfCancellationRequested(); }
-            var limits = Object(Object(result, "rateLimitsByLimitId"), "codex") ?? Object(result, "rateLimits");
+            var legacy = Object(result, "rateLimits");
+            var limits = Object(Object(result, "rateLimitsByLimitId"), "codex") ?? legacy;
+            int? remaining = FiveHourRemaining(limits);
+            string legacyId = Text(legacy, "limitId");
+            if (!remaining.HasValue && (legacyId.Length == 0 || legacyId == "codex"))
+                remaining = FiveHourRemaining(legacy);
             int available;
-            Int32.TryParse(Text(Object(result, "rateLimitResetCredits"), "availableCount"), out available);
-            return new UsageSnapshot(FormatUsage(limits), FiveHourRemaining(limits), Math.Max(0, available));
+            int? resets = Int32.TryParse(Text(Object(result, "rateLimitResetCredits"), "availableCount"), out available)
+                ? Math.Max(0, available) : (int?)null;
+            return new UsageSnapshot(FormatUsage(limits), remaining, resets);
+        }
+
+        public async Task<UsageSnapshot> GetUsage(string expectedEmail, CancellationToken token)
+        {
+            using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(token))
+            {
+                deadline.CancelAfter(TimeSpan.FromSeconds(10));
+                using (var rpc = await Open(deadline.Token))
+                {
+                    var account = await ReadAccount(rpc, deadline.Token);
+                    if (account == null || !String.Equals(account.Email, expectedEmail, StringComparison.OrdinalIgnoreCase))
+                        throw new ChatGptPlan.ReconnectRequired();
+                    return await ReadUsage(rpc, deadline.Token);
+                }
+            }
         }
 
         public async Task<Tuple<string, UsageSnapshot>> RedeemReset(string expectedEmail, string attemptKey, CancellationToken token)
@@ -339,9 +360,9 @@ namespace Niilit
         {
             public readonly string Summary;
             public readonly int? FiveHourRemaining;
-            public readonly int AvailableResets;
+            public readonly int? AvailableResets;
 
-            public UsageSnapshot(string summary, int? fiveHourRemaining, int availableResets)
+            public UsageSnapshot(string summary, int? fiveHourRemaining, int? availableResets)
             { Summary = summary; FiveHourRemaining = fiveHourRemaining; AvailableResets = availableResets; }
         }
 

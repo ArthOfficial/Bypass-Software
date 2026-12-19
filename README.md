@@ -1,3 +1,11 @@
+<div align="center">
+
+![Bypass-Software Hero Banner](./docs/images/hero-banner.jpg)
+
+> **Portable Windows desktop utility for screen sharing, local recording with playback, notification alerts, and optional ChatGPT composer.**
+
+</div>
+
 # Bypass Software
 
 Bypass Software is a portable Windows app for screen sharing, local recording and playback, and notification testing. Its chat alert supports text, screenshot attachments, image previews, and switching between your own AI accounts.
